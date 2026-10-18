@@ -1,6 +1,38 @@
 # Comment submission reCAPTCHA failure (2026-10-14)
 
-## Current status: fix merged, production rollout reverted
+## Current status (2026-10-18): API hotfix deployed and verified
+
+The API hotfix supersedes the shared `comment` action described below. Each
+server route now selects its action: `comment_create`, `comment_reply`,
+`comment_report` (including admin reports), and `report_submit` for private reports.
+The client header is no longer trusted. Frontend callers and regression tests
+use these same route-specific actions so subsequent frontend builds remain compatible.
+
+`RECAPTCHA_SECRET_KEY` version 1 is stored in Secret Manager and explicitly bound
+to `api` through `defineSecret`. It is the existing public site's matching legacy
+secret; never commit its value or put it in a frontend variable. Redeployment
+preserves the binding through source configuration. SiteVerify remains in use.
+
+The production API revision `api-00062-now` was deployed on 2026-10-18 from the
+previous deployed source archive plus only the CAPTCHA changes. Live browser API
+checks with real Google tokens returned 201 for create, 201 for reply, and 200 for
+report. Wrong-action and missing-token requests returned 403. Test posts, report,
+and account were removed. Six verifier regression tests, sixteen emulator flow
+checks, and both builds passed. These are API-flow checks, not a claim that every
+composer interaction was manually exercised.
+
+Firebase Functions predeploy now runs `test:recaptcha` (including compilation).
+Before a future release, run the frontend comment contract tests as well. Missing
+configuration or upstream failure fails closed; scores, hostname and action are
+validated. No token or secret value is logged.
+
+**The production source-alignment gate remains necessary.** This isolated fix
+commit does not import the newer community UI or other uncommitted features.
+Do not deploy the entire repository to replace production until that separate
+source-alignment work is complete. Keep `PRODUCTION_SOURCE_ALIGNED` disabled.
+Hosting was not redeployed for the API hotfix.
+
+## Historical status (2026-10-14): fix merged, production rollout reverted
 
 PR #1 merged as 65d559c. Tests, preview and live Hosting deployment succeeded.
 However, the live frontend before this work was newer than repository main:

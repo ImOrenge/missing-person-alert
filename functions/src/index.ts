@@ -1,3 +1,4 @@
+import {recaptchaActionForRoute, verifyRecaptcha} from "./recaptcha";
 import {onRequest} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import * as logger from "firebase-functions/logger";
@@ -111,6 +112,7 @@ type AuthedRequest = Request & {user?: admin.auth.DecodedIdToken};
 const db = admin.firestore();
 const safe182EsntlId = defineSecret("SAFE182_ESNTL_ID");
 const safe182AuthKey = defineSecret("SAFE182_AUTH_KEY");
+const recaptchaSecret = defineSecret("RECAPTCHA_SECRET_KEY");
 const naverApiHubClientId = defineSecret("NAVER_API_HUB_CLIENT_ID");
 const naverApiHubClientSecret = defineSecret("NAVER_API_HUB_CLIENT_SECRET");
 
@@ -1299,51 +1301,23 @@ const rateLimit = (keyExtractor: (req: AuthedRequest) => string) => {
   };
 };
 
-const verifyRecaptchaToken = async (token: string, expectedAction: string): Promise<boolean> => {
-  const secretKey = process.env.RECAPTCHA_SECRET_KEY;
-  if (!secretKey || !token) {
-    const emulator = process.env.FUNCTIONS_EMULATOR === "true" || String(process.env.GCLOUD_PROJECT || "").startsWith("demo-");
-    logger.warn(emulator ? "reCAPTCHA 검증 건너뜀 (로컬 Emulator)" : "reCAPTCHA 설정 또는 토큰 누락으로 요청 차단");
-    return emulator;
-  }
-
-  try {
-    const response = await axios.post("https://www.google.com/recaptcha/api/siteverify", null, {
-      params: {
-        secret: secretKey,
-        response: token,
-      },
-    });
-
-    if (!response.data?.success) {
-      logger.error("reCAPTCHA 검증 실패", response.data);
-      return false;
-    }
-
-    if (response.data.action && response.data.action !== expectedAction) {
-      logger.warn(`reCAPTCHA 액션 불일치: ${response.data.action} (예상: ${expectedAction})`);
-      return false;
-    }
-
-    const minScore = parseFloat(process.env.RECAPTCHA_MIN_SCORE || "0.5");
-    if (typeof response.data.score === "number" && response.data.score < minScore) {
-      logger.warn(`reCAPTCHA 점수가 낮음: ${response.data.score}`);
-      return false;
-    }
-
-    return true;
-  } catch (error: any) {
-    logger.error("reCAPTCHA 검증 오류", error);
-    return process.env.NODE_ENV !== "production";
-  }
-};
-
 const ensureRecaptcha = async (req: AuthedRequest, res: Response, next: NextFunction) => {
-  const token = req.headers["x-recaptcha-token"] as string | undefined;
-  const expectedAction = (req.headers["x-recaptcha-action"] as string) || "comment";
-  const valid = await verifyRecaptchaToken(token || "", expectedAction);
-  if (!valid) {
-    return res.status(403).json({success: false, error: "reCAPTCHA 인증에 실패했습니다"});
+  const action = recaptchaActionForRoute(req.route?.path);
+  const result = await verifyRecaptcha({
+    token: req.get("x-recaptcha-token") || "",
+    expectedAction: action,
+    secret: process.env.RECAPTCHA_SECRET_KEY || "",
+    minScore: process.env.RECAPTCHA_MIN_SCORE || "0.5",
+    emulator: process.env.FUNCTIONS_EMULATOR === "true",
+  });
+  if (!result.ok) {
+    logger.warn("reCAPTCHA request rejected", {code: result.code, action});
+    return res.status(result.code === "RECAPTCHA_UNAVAILABLE" ? 503 : 403).json({
+      success: false, code: result.code,
+      error: result.code === "RECAPTCHA_UNAVAILABLE" ?
+        "보안 인증 서비스에 일시적인 문제가 있습니다. 잠시 후 다시 시도해 주세요." :
+        "보안 인증에 실패했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.",
+    });
   }
   next();
 };
@@ -2986,7 +2960,7 @@ export const api = onRequest({
   cors: true,
   memory: "512MiB",
   timeoutSeconds: 60,
-  secrets: [naverApiHubClientId, naverApiHubClientSecret],
+  secrets: [naverApiHubClientId, naverApiHubClientSecret, recaptchaSecret],
 }, app);
 
 interface SubRegionAccumulator {
