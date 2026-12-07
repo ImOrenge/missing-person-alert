@@ -14,7 +14,6 @@ jest.mock('@vis.gl/react-google-maps', () => {
   };
 });
 
-jest.mock('./ShareModal', () => () => null);
 jest.mock('./cases/CaseSourceTraceCard', () => () => null);
 jest.mock('../hooks/useViewCount', () => ({
   useViewCount: () => ({ viewCount: 0 }),

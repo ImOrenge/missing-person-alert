@@ -637,3 +637,106 @@ test('regional participation shares only a current list link and carries filters
   await page.goto('/spotlight?region=busan&years=10');
   await expect(page.locator('main a[href="/missing/long-term?region=busan&years=10"]')).toBeVisible();
 });
+
+test('Web Share uses identical JPEG, message and link on map and public detail', async ({page}) => {
+  const sharp = require('node:module').createRequire(require.resolve('../../functions/package.json'))('sharp');
+  const {buildMissingPersonHtml} = require('../../functions/lib/missingPersonSeo');
+  const person = cases[1];
+  const jpeg = await sharp({create:{width:80,height:110,channels:3,background:'#56789a'}}).jpeg().toBuffer();
+  let state = 'active', allowed = true, broken = false;
+  await page.route('**/api/v2/shares/status', r => r.fulfill({json:{items:[{id:person.id,state,sharePhotoAllowed:allowed}]}}));
+  await page.route('**/api/v2/shares/photo/*', r => r.fulfill({contentType:'image/jpeg',body:broken ? Buffer.from('bad') : jpeg}));
+  await page.route('**/missing/design-adult', r => r.fulfill({contentType:'text/html',body:buildMissingPersonHtml({
+    ...person,address:person.location.address,seoVisible:true,updatedAt:new Date('2026-12-01'),
+  })}));
+  await page.addInitScript(() => {
+    window.sent = [];
+    Object.defineProperty(navigator,'canShare',{value:data => !data.files || !window.noFiles});
+    Object.defineProperty(navigator,'share',{configurable:true,value:async data => {
+      if (window.failure) throw new DOMException('',window.failure);
+      const file = data.files?.[0];
+      window.sent.push({text:data.text,url:data.url,type:file?.type,bytes:file && [...new Uint8Array(await file.arrayBuffer())]});
+    }});
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:async value => {
+      if (window.denyCopy) throw Error();
+      window.copied = value;
+    }}});
+  });
+  const dialog = page.locator('dialog.ma-share');
+  const button = name => dialog.getByRole('button',{name,exact:true});
+  const share = button('사진과 함께 공유');
+  const copy = button('문구·링크 복사');
+  let first;
+  for (const map of [true,false]) {
+    await page.setViewportSize({width:map ? 390 : 1280,height:844});
+    await page.goto(map ? '/map?personId=design-adult' : '/missing/design-adult');
+    if (map) {
+      await page.getByRole('button',{name:'상세 열기'}).click();
+      await page.getByRole('button',{name:'정보 공유',exact:true}).click();
+    } else await page.locator('#share-case').click();
+    await expect(share).toBeVisible();
+    await expect(dialog.locator('img')).toBeVisible();
+    expect(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true);
+    await page.screenshot({path:'artifacts/share-check/'+(map?'map':'detail')+'.png'});
+    for (const failure of ['AbortError','NotAllowedError']) {
+      const before = await page.evaluate(()=>localStorage.getItem('ma.shares.v1'));
+      await page.evaluate(f=>window.failure=f,failure);
+      await share.click();
+      await expect(dialog.getByRole('alert')).toHaveText(failure==='AbortError' ? '' : /다시 시도/);
+      expect(await page.evaluate(()=>localStorage.getItem('ma.shares.v1'))).toBe(before);
+    }
+    await page.evaluate(()=>window.failure=null);
+    await share.click();
+    await expect.poll(()=>page.evaluate(()=>window.sent.length)).toBe(1);
+    const sent = await page.evaluate(()=>window.sent[0]);
+    expect(sent.bytes).toEqual([...jpeg]);
+    expect(sent.type).toBe('image/jpeg');
+    expect(sent.url).toBe('https://missingalert.kr/share/design-adult');
+    if (first) expect(sent).toEqual(first);
+    first = sent;
+    expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('ma.shares.v1'))[0])).toMatchObject({action:'native',photo:true});
+    await copy.click();
+    expect(await page.evaluate(()=>window.copied)).toBe(sent.text+'\n\n'+sent.url);
+    const download = page.waitForEvent('download');
+    await button('사진 저장').click();
+    expect(require('node:fs').readFileSync(await (await download).path())).toEqual(jpeg);
+    await button('공유 창 닫기').click();
+  }
+  const reopen = async () => {
+    if (await dialog.count()) await button('공유 창 닫기').click();
+    await page.locator('#share-case').click();
+  };
+  await reopen();
+  await expect(share).toBeVisible();
+  state = 'closed';
+  await page.evaluate(()=>{const now=Date.now; Date.now=()=>now()+61000;});
+  await share.click();
+  await expect(dialog.getByRole('status')).toContainText('종료');
+  expect(await page.evaluate(()=>window.sent.length)).toBe(1);
+  await expect(dialog.locator('img')).toBeHidden();
+  state = 'active';
+  await page.evaluate(()=>window.noFiles=true);
+  await reopen();
+  await expect(button('사진 저장')).toBeVisible();
+  await expect(button('문구와 링크만 공유')).toBeVisible();
+  await page.evaluate(()=>{Object.defineProperty(navigator,'share',{value:undefined});window.denyCopy=true;});
+  await reopen();
+  await copy.click();
+  await expect(dialog.getByRole('alert')).toContainText('직접 복사');
+  await expect(button('문구와 링크만 공유')).toBeHidden();
+  broken = true;
+  await reopen();
+  await expect(button('다시 확인')).toBeVisible();
+  await expect(button('사진 저장')).toBeHidden();
+  broken = false;
+  allowed = false;
+  await button('다시 확인').click();
+  await expect(dialog.getByRole('status')).toContainText('사진이 없습니다');
+  for (const next of ['closed','unknown']) {
+    state = next;
+    await reopen();
+    await expect(dialog.getByRole('status')).toContainText(state==='closed'?'종료':'확인할 수 없습니다');
+    await expect(copy).toBeHidden();
+    await expect(button('사진 저장')).toBeHidden();
+  }
+});

@@ -1,6 +1,6 @@
 // @ts-nocheck -- CRA's development compiler does not load Jest globals for colocated tests.
 import React from 'react';
-import { act } from 'react-dom/test-utils';
+import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import ShareModal from './ShareModal';
 import { logPublicImpactEvent } from '../services/analyticsService';
@@ -34,28 +34,26 @@ describe('ShareModal public impact analytics', () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    delete window.openCaseShare;
     jest.clearAllMocks();
   });
 
-  it('logs the allowlisted context when a share channel is selected', () => {
-    act(() => root.render(<ShareModal person={person as any} isOpen onClose={jest.fn()} />));
-
-    const kakaoButton = Array.from(container.querySelectorAll('button'))
-      .find((button) => button.textContent?.trim() === '카카오톡');
-    expect(kakaoButton).toBeTruthy();
-    act(() => kakaoButton!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
-
-    expect(logPublicImpactEvent).toHaveBeenCalledWith('share_click', {
-      case_category: 'child',
-      sido_code: '26',
-      surface: 'detail',
-      route_group: 'map',
-      source_agency: 'police',
-      share_channel: 'kakao',
-    });
-    expect(JSON.stringify((logPublicImpactEvent as jest.Mock).mock.calls)).not.toContain(person.id);
-    expect(JSON.stringify((logPublicImpactEvent as jest.Mock).mock.calls)).not.toContain(person.name);
-    expect(JSON.stringify((logPublicImpactEvent as jest.Mock).mock.calls)).not.toContain(person.location.address);
-    expect(container.textContent).toContain('/share/case-sensitive-id');
+  it('connects the map to the shared dialog, records photo use and disposes on case change', async () => {
+    const dispose = jest.fn();
+    window.openCaseShare = jest.fn(() => dispose);
+    localStorage.clear();
+    const render = id => act(async () => root.render(<ShareModal person={{...person,id}} isOpen onClose={jest.fn()} />));
+    await render(person.id);
+    const options = window.openCaseShare.mock.calls[0][0];
+    expect(options.url).toMatch(/\/share\/case-sensitive-id$/);
+    options.onAttempt('native');
+    expect(logPublicImpactEvent).toHaveBeenCalledWith('share_click', expect.objectContaining({share_channel:'native'}));
+    expect(JSON.stringify(logPublicImpactEvent.mock.calls)).not.toContain(person.id);
+    expect(localStorage.getItem('ma.shares.v1')).toBeNull();
+    options.onResult('native', true);
+    expect(JSON.parse(localStorage.getItem('ma.shares.v1'))[0]).toMatchObject({id:person.id,action:'native',photo:true});
+    await render('second');
+    expect(dispose).toHaveBeenCalledTimes(1);
+    expect(window.openCaseShare.mock.calls[1][0].id).toBe('second');
   });
 });

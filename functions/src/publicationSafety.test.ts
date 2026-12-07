@@ -136,3 +136,61 @@ test("audit distinguishes closed, exposed and unavailable endpoints", async () =
   });
   assert.deepEqual(result.map(r => r.blocked), [true,false,false,true]);
 });
+
+test("shared JPEG and social card respect external permissions before and after download", async (t) => {
+  const source = await sharp({create: {width: 48, height: 24, channels: 3, background: "blue"}})
+    .withMetadata({orientation: 6}).jpeg().toBuffer();
+  const records: Record<string, any> = {
+    "displayControls/global": {photosEnabled: true, flyerPhotosEnabled: false},
+    "syncMetadata/safe182MissingPersons": {lastSnapshotComplete: true, lastCheckedAt: {toMillis: () => Date.now() - 1000}},
+    "missingPersons/42": {...person, missingDate: "2020-01-01"},
+  };
+  const db = {
+    doc: (path: string) => path,
+    getAll: async (...paths: string[]) => paths.slice(0,-1).map(path => ({
+      exists: !!records[path], data: () => records[path],
+    })),
+  } as any;
+  const app = express();
+  let revoke = false, invalid = false;
+  registerCasePhotos(app, db, async () => {
+    if (revoke) records["displayHolds/42"] = {};
+    return invalid ? Buffer.from("<html>error</html>") : source;
+  });
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => {server.close();});
+  await once(server, "listening");
+  const path = "/api/v2/shares/photo/42";
+  const get = () => fetch("http://127.0.0.1:" + (server.address() as AddressInfo).port + path,
+    {headers: {Accept: "image/webp,image/jpeg"}});
+  const {readShareStatus} = await import("./share/status");
+  const preview = async () => buildActiveShareHtml((await readShareStatus(db, ["42"]))[0].preview!);
+  const html = await preview();
+  assert.equal(html.split(path).length - 1, 2);
+  assert.ok(!html.includes(person.photo));
+  const response = await get();
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("cache-control")!, /no-store/);
+  assert.equal(response.headers.get("content-type"), "image/jpeg");
+  const info = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+  assert.deepEqual([info.width, info.height, info.exif], [24, 48, undefined]);
+  records["displayControls/global"] = {photosEnabled: false, flyerPhotosEnabled: true};
+  assert.ok((await preview()).includes(SHARE_FALLBACK_IMAGE));
+  assert.equal((await get()).status, 410);
+  records["displayControls/global"].photosEnabled = true;
+  const data = records["missingPersons/42"];
+  for (const visibility of [{photo:false}, {shareable:false}, {public:false}]) {
+    data.visibility = visibility;
+    assert.equal((await get()).status, 410);
+  }
+  data.visibility = {};
+  invalid = true;
+  assert.equal((await get()).status, 503);
+  invalid = false;
+  revoke = true;
+  assert.equal((await get()).status, 410);
+  assert.equal((await get()).status, 410);
+  delete records["displayHolds/42"];
+  delete records["syncMetadata/safe182MissingPersons"];
+  assert.equal((await get()).status, 503);
+});

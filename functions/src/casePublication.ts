@@ -1,5 +1,6 @@
 import type {Firestore} from "firebase-admin/firestore";
-import type {Express} from "express";
+import type {Express, RequestHandler} from "express";
+import {readShareStatus} from "./share/status";
 import sharp from "sharp";
 import axios from "axios";
 import {officialPhoto, publicCase} from "./publicEligibility";
@@ -26,21 +27,28 @@ function photoSize(size: unknown) {
 }
 
 export function registerCasePhotos(app: Express, db: Firestore, fetchBytes = download) {
-  app.get(["/api/public/case-photo/:id", "/api/safe182/photo/:id"], async (req, res) => {
+  // Social cards and file attachments use the same fixed JPEG and stricter publication checks.
+  const serve = (sharing: boolean): RequestHandler => async (req, res) => {
     res.set({"Cache-Control": "private, no-store", "X-Robots-Tag": "noindex, noarchive",
       "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer"});
     const id = req.params.id;
     if (!/^[A-Za-z0-9_-]{1,200}$/.test(id)) return res.status(404).end();
-    const size = photoSize(req.query.size);
+    const currentPhoto = async () => {
+      if (!sharing) return allowedPhoto(db, id);
+      const [current] = await readShareStatus(db, [id]);
+      if (current.status.state === "unknown") throw new Error("Publication state unavailable");
+      return current.status.sharePhotoAllowed && typeof current.preview?.photo === "string" ? current.preview.photo : null;
+    };
+    const size = sharing ? 960 : photoSize(req.query.size);
     if (!size) return res.status(400).end();
     // Prefer JPEG for wildcard-only clients. Browsers advertising WebP get
     // the smaller representation without a second request or a stored copy.
     res.vary("Accept");
-    const format = req.accepts(["jpeg", "webp"]);
+    const format = req.accepts(sharing ? ["jpeg"] : ["jpeg", "webp"]);
     if (!format) return res.status(406).end();
     let stage = "eligibility";
     try {
-      const url = await allowedPhoto(db, id);
+      const url = await currentPhoto();
       if (!url) return res.status(410).end();
       stage = "download";
       const bytesFromSource = await fetchBytes(url);
@@ -53,7 +61,7 @@ export function registerCasePhotos(app: Express, db: Firestore, fetchBytes = dow
         : await resized.jpeg({quality: size === 960 ? 88 : 82}).toBuffer();
       // Permission can change while the upstream image is downloading.
       stage = "recheck";
-      if (await allowedPhoto(db, id) !== url) return res.status(410).end();
+      if (await currentPhoto() !== url) return res.status(410).end();
       return res.type(format).send(bytes);
     } catch (error) {
       // Never log the request URL, case identifier, source bytes or raw error.
@@ -64,5 +72,7 @@ export function registerCasePhotos(app: Express, db: Firestore, fetchBytes = dow
         status: upstream?.response?.status});
       return res.status(503).set("Retry-After", "60").end();
     }
-  });
+  };
+  app.get(["/api/public/case-photo/:id", "/api/safe182/photo/:id"], serve(false));
+  app.get("/api/v2/shares/photo/:id", serve(true));
 }

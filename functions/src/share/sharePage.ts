@@ -6,6 +6,7 @@ export interface SharePageCase {
   name?: unknown;
   type?: unknown;
   photo?: unknown;
+  sharePhotoAllowed?: boolean;
   photos?: unknown;
   location?: unknown;
 }
@@ -45,10 +46,12 @@ export const buildActiveShareHtml = (item: SharePageCase): string => {
   const region = broadRegion(item.location);
   const title = `[${type} 찾기] ${name}님의 공개 수색 정보`;
   const description = `${region ? `${region}에서 ` : ""}현재 공개 수색 중인 ${name}님의 경찰청 공개 정보입니다. 사진과 인상착의를 확인하고 목격 시 112 또는 182로 제보해 주세요.`;
-  const image = SHARE_FALLBACK_IMAGE;
+  const image = item.sharePhotoAllowed === true
+    ? PUBLIC_SITE_ORIGIN + "/api/v2/shares/photo/" + encodedId
+    : SHARE_FALLBACK_IMAGE;
 
   return `<!doctype html><html lang="ko"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" />
-<title>${escapeText(title)}</title><meta name="description" content="현재 공개 상태와 공식 제보 경로를 확인하세요." /><meta name="robots" content="noindex,follow,noarchive" />
+<title>MissingAlert 공개 수색 정보</title><meta name="description" content="현재 공개 상태와 공식 제보 경로를 확인하세요." /><meta name="robots" content="noindex,follow,noarchive" />
 <link rel="canonical" href="${escapeAttribute(canonicalUrl)}" /><meta http-equiv="refresh" content="0;url=${escapeAttribute(appUrl)}" />
 <meta property="og:type" content="website" /><meta property="og:locale" content="ko_KR" /><meta property="og:site_name" content="MissingAlert" />
 <meta property="og:title" content="MissingAlert 공개 수색 정보" /><meta property="og:description" content="현재 공개 상태와 공식 제보 경로를 확인하세요." /><meta property="og:image" content="${escapeAttribute(image)}" /><meta property="og:image:alt" content="MissingAlert 공개 수색 정보" /><meta property="og:url" content="${escapeAttribute(shareUrl)}" />

@@ -1,3 +1,4 @@
+import {CaseShareButton} from '../../components/ShareModal';
 import React, { useRef, useState } from 'react';
 import { ChevronLeft, ChevronRight, ChevronUp, ChevronDown, List, ArrowRight } from 'lucide-react';
 import type { MissingPerson } from '../../types';
@@ -84,6 +85,7 @@ export default function ExploreMapSheet({persons, selectedId, onSelect, onReturn
     <div id="explore-sheet-body" hidden={level !== 2}>
       {level === 2 && <div className="f-explore-sheet__details">
         <a href={'/reports/new?personId=' + encodeURIComponent(selected.id)}>이 사건 제보하기</a>
+        <CaseShareButton key={selected.id} person={selected} />
         <button type="button" className="min-h-[44px] underline" onClick={onClear}>사건 선택 해제</button>
       </div>}
     </div>

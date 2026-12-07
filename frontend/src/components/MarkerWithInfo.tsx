@@ -11,7 +11,7 @@ import {
 import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import { MissingPerson } from '../types';
-import ShareModal from './ShareModal';
+import {CaseShareButton} from './ShareModal';
 import CaseSourceTraceCard from './cases/CaseSourceTraceCard';
 import { useViewCount, formatViewCount } from '../hooks/useViewCount';
 import { logPublicImpactEvent } from '../services/analyticsService';
@@ -92,7 +92,6 @@ function getTypeLabel(type: string): string {
 
 const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, onClick, onClose, onOpenCommunity, onOpenCaseNews, sourceTraceEnabled = false, detailTarget }: Props) => {
   const [markerRef, marker] = useAdvancedMarkerRef();
-  const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [viewport, setViewport] = useState(() => getInitialViewport());
   const [headerHeight, setHeaderHeight] = useState(() => getHeaderHeight());
   const [activePhotoIndex, setActivePhotoIndex] = useState(0);
@@ -415,24 +414,11 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
                   >
                     112 신고
                   </button>
-                  <button
-                    onClick={() => setIsShareModalOpen(true)}
-                    className="c-case-surface-3547f58f" style={{padding: isMobile ? '8px' : '10px',  }}
-                  >
-                    정보 공유
-                  </button>
+                  {!detailTarget && <CaseShareButton person={person} />}
                 </div>
               </>
           </div>
         </DetailSurface>
-      )}
-
-      {isShareModalOpen && (
-        <ShareModal
-          person={person}
-          isOpen={isShareModalOpen}
-          onClose={() => setIsShareModalOpen(false)}
-        />
       )}
     </>
   );

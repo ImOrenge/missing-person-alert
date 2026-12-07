@@ -13,6 +13,7 @@ type Status = {
   flyerAllowed: boolean;
   flyerState: State;
   photoAllowed?: boolean;
+  sharePhotoAllowed?: boolean;
 };
 export const validShareId = (id: unknown): id is string =>
   typeof id === "string" && /^[A-Za-z0-9_-]{1,200}$/.test(id);
@@ -59,8 +60,8 @@ export function projectShare(
   // Share history uses this permission to request removal of printed and downloaded flyers.
   const photoAllowed = eligible && flyerPhotosEnabled(controls) && !!official;
   return {
-    status: {id, state, name, flyerAllowed: flyerState === "active", flyerState, photoAllowed},
-    preview: {id, name, type: data.type, location: {address: region?.name || ""}, photo},
+    status: {id, state, name, flyerAllowed: flyerState === "active", flyerState, photoAllowed, sharePhotoAllowed: !!photo},
+    preview: {id, name, type: data.type, location: {address: region?.name || ""}, photo, sharePhotoAllowed: !!photo},
   };
 }
 

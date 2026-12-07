@@ -1,3 +1,4 @@
+import {CaseShareButton} from '../../components/ShareModal';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Grid3X3, List, Map as MapIcon, PanelLeft, Search, SlidersHorizontal, X, Layers, ChevronLeft, ChevronRight, ArrowLeft, LocateFixed, MapPinned } from 'lucide-react';
 import EmergencyMap from '../../components/DeferredEmergencyMap';
@@ -258,6 +259,7 @@ export default function ExplorePage({ persons: filtered, snapshot, loaded, conne
               <h2>{persons[selectedIndex].name}</h2>
               <p>{persons[selectedIndex].location.address || '지역 미상'}</p>
               <a className="f-split-report" href={'/reports/new?personId=' + encodeURIComponent(persons[selectedIndex].id)}>이 사건 제보하기</a>
+              <CaseShareButton key={persons[selectedIndex].id} person={persons[selectedIndex]} />
               <div ref={setSplitTarget} />
             </div>
           </section>}

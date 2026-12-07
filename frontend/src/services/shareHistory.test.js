@@ -27,3 +27,12 @@ test('only affected formats require cleanup when a permission changes', () => {
   expect(needsRemoval({ action: 'copy' }, { state: 'active', flyerState: 'closed' })).toBe(false);
   expect(needsRemoval({ action: 'copy' }, { state: 'closed' })).toBe(true);
 });
+
+test('photo sharing follows the external photo switch independently of flyers', () => {
+  for (const action of ['native', 'photo']) {
+    const row = {action, photo:true};
+    expect(needsRemoval(row, {state:'active', sharePhotoAllowed:false, photoAllowed:true})).toBe(true);
+    expect(needsRemoval(row, {state:'active', sharePhotoAllowed:true, photoAllowed:false})).toBe(false);
+    expect(needsRemoval(row, {state:'unknown'})).toBe(false);
+  }
+});

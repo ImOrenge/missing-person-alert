@@ -45,7 +45,9 @@ it('keeps detail mounting, encoded reporting links, selection clearing and keybo
   act(() => grip.click());
   expect(detailRef.current).not.toBeNull();
   expect(host.querySelector('a').getAttribute('href')).toBe('/reports/new?personId=first%2F1');
-  act(() => host.querySelector('.f-explore-sheet__details button').click());
+  const actions = [...host.querySelectorAll('.f-explore-sheet__details button')];
+  expect(actions.filter(button => button.textContent === '정보 공유')).toHaveLength(1);
+  act(() => actions.find(button => button.textContent === '사건 선택 해제').click());
   expect(onClear).toHaveBeenCalledTimes(1);
   act(() => host.querySelector('.f-explore-sheet__actions button:nth-child(2)').click());
   expect(onReturn).toHaveBeenCalledTimes(1);

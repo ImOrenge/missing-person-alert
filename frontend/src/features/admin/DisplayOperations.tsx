@@ -131,7 +131,7 @@ export default function DisplayOperations() {
               if (key === 'photosEnabled') {
                 hints.push(settings.flyerPhotosInherited
                   ? '현재 전단지도 공통 설정을 따릅니다. 전단지만 변경하려면 위의 전단지 사진 게시에서 설정하세요.'
-                  : '장기 실종자 재조명, 디지털 게시판, 위젯 상세와 일반 공유 미리보기에 적용됩니다. 전단지 사진은 위에서 별도로 관리합니다.');
+                  : '장기 실종자 재조명, 디지털 게시판, 위젯 상세, 공유 사진 첨부·저장과 링크 미리보기에 적용됩니다. 전단지 사진은 위에서 별도로 관리합니다.');
                 if (!enabled) hints.push('공통 사진 게시가 중단되면 디지털 게시판에 인물이 표시되지 않습니다.');
               }
               if (photo && !canEnable)

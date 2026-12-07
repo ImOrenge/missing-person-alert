@@ -152,7 +152,7 @@ export default function ShareHistory() {
           return (
             <li key={row.at + '-' + i} className="space-y-2 border bg-white p-5">
               <p className="text-sm">
-                {new Date(row.at).toLocaleString('ko-KR')} · {shareActions[row.action]} · 기록 끝번호{' '}
+                {new Date(row.at).toLocaleString('ko-KR')} · {shareActions[row.action]}{row.photo ? ' · 사진 포함' : ''} · 기록 끝번호{' '}
                 {row.id.slice(-6)}
               </p>
               <h2 className="text-lg font-bold">

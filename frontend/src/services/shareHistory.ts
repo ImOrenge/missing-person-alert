@@ -1,5 +1,6 @@
 export const shareActions = {
   native: '기기 공유',
+  photo: '공유 사진 저장 요청',
   copy: '링크·문구 복사',
   facebook: 'Facebook 창 열기',
   x: 'X 창 열기',
@@ -14,6 +15,7 @@ export type ShareStatus = {
   name?: string;
   flyerAllowed: boolean;
   photoAllowed?: boolean;
+  sharePhotoAllowed?: boolean;
   flyerState?: 'active' | 'closed' | 'unknown';
 };
 export const historyKey = 'ma.shares.v1';
@@ -104,6 +106,7 @@ export function needsRemoval(row: ShareRecord, status?: ShareStatus) {
   return (
     !!status &&
     (status.state === 'closed' ||
+      (row.photo === true && (row.action === 'native' || row.action === 'photo') && status.sharePhotoAllowed === false) ||
       ((status.flyerState === 'closed' || (row.photo === true && status.photoAllowed === false)) &&
         (row.action === 'print' || row.action === 'png')))
   );
