@@ -1,6 +1,7 @@
 import type {Firestore} from "firebase-admin/firestore";
 import type {Express, RequestHandler} from "express";
 import {readShareStatus} from "./share/status";
+import {renderShareCard} from "./share/shareCard";
 import sharp from "sharp";
 import axios from "axios";
 import {officialPhoto, publicCase} from "./publicEligibility";
@@ -55,10 +56,15 @@ export function registerCasePhotos(app: Express, db: Firestore, fetchBytes = dow
       stage = "decode";
       const image = sharp(bytesFromSource, {limitInputPixels: 20_000_000});
       if (!["jpeg", "png", "webp"].includes((await image.metadata()).format || "")) return res.status(502).end();
-      const resized = image.rotate().resize(size, size, {fit: "inside", withoutEnlargement: true});
-      const bytes = format === "webp"
-        ? await resized.webp({quality: size === 960 ? 86 : 80}).toBuffer()
-        : await resized.jpeg({quality: size === 960 ? 88 : 82}).toBuffer();
+      let bytes: Buffer;
+      if (sharing) {
+        bytes = await renderShareCard(image, id);
+      } else {
+        const resized = image.rotate().resize(size, size, {fit: "inside", withoutEnlargement: true});
+        bytes = format === "webp"
+          ? await resized.webp({quality: size === 960 ? 86 : 80}).toBuffer()
+          : await resized.jpeg({quality: size === 960 ? 88 : 82}).toBuffer();
+      }
       // Permission can change while the upstream image is downloading.
       stage = "recheck";
       if (await currentPhoto() !== url) return res.status(410).end();

@@ -1,6 +1,5 @@
 // Shared by the React map and the server-rendered case page.
 (() => {
-  const text = '공개 수색에 관심을 부탁드립니다. 아래 링크에서 최신 공개 상태를 확인해 주세요. 공개가 종료되면 저장한 사진과 공유한 게시물을 삭제해 주세요.';
   const lifetime = 60000;
   let dismiss;
   window.openCaseShare = ({id, url, onAttempt, onResult, onClose}) => {
@@ -21,6 +20,8 @@
         .ma-share .actions button{flex:1}
         .ma-share button.primary{flex:1 0 100%;color:white;background:#143c64}
         .ma-share img{width:100%;display:block;height:min(24vh,220px);object-fit:contain;background:#f1f5f9;border-radius:10px;margin-top:10px}
+        .ma-share button.preview{display:block;width:100%;padding:0;border:0;font-size:14px}
+        .ma-share .preview[aria-expanded=true] img{height:auto}
         .ma-share p{margin:12px 0;font-size:15px;line-height:1.55}
         .ma-share .message{white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;padding:14px;background:#f1f5f9;border-radius:10px}
         .ma-share nav{margin-top:16px;border-top:1px solid #dde5ee;padding-top:12px}
@@ -29,7 +30,10 @@
       </style>
       <header><h2 id="ma-share-heading">실종자 정보 공유</h2><button data-close aria-label="공유 창 닫기" autofocus>닫기</button></header>
       <p role="status"></p>
-      <img hidden alt="공유할 공식 대표 사진">
+      <button class="preview" hidden aria-expanded="false">
+        <img alt="사진, 안내문, 사건 링크와 QR 코드가 포함된 공유 이미지">
+        <span>공유 이미지 크게 보기</span>
+      </button>
       <section hidden>
         <p class="message" tabindex="0"></p>
         <div class="actions">
@@ -45,19 +49,24 @@
     const find = selector => dialog.querySelector(selector);
     const status = find('[role=status]'), notice = find('[role=alert]'), img = find('img');
     const section = find('section'), message = find('.message'), share = find('.primary');
+    const preview = find('.preview');
+    function expand(value) {
+      preview.setAttribute('aria-expanded', String(value));
+      preview.querySelector('span').textContent = value ? '공유 이미지 줄이기' : '공유 이미지 크게 보기';
+    }
+    preview.onclick = () => expand(preview.getAttribute('aria-expanded') !== 'true');
     const copy = find('[data-copy]'), save = find('[data-save]'), retry = find('[data-retry]');
     const key = encodeURIComponent(id);
     find('nav a').href = '/flyer?personId=' + key;
     find('nav a:nth-child(2)').href = '/alerts?personId=' + key;
-    const body = text + '\n\n' + url;
-    const base = {title:'공개 수색 정보', text, url};
     let controller, timer, expires = 0, objectUrl, payload, disposed = false, busy = false;
     function clear() {
       controller?.abort();
       clearTimeout(timer);
       expires = 0;
       payload = undefined;
-      section.hidden = img.hidden = retry.hidden = save.hidden = share.hidden = true;
+      section.hidden = preview.hidden = retry.hidden = save.hidden = share.hidden = true;
+      expand(false);
       message.textContent = notice.textContent = '';
       img.removeAttribute('src');
       if (objectUrl) URL.revokeObjectURL(objectUrl);
@@ -84,9 +93,11 @@
         credentials:'omit', cache:'no-store', signal
       });
       if (!response.ok) throw Error();
-      const item = (await response.json()).items?.find(row => row.id === id);
+      const {items, shareMessage} = await response.json();
+      const item = items?.find(row => row.id === id);
       if (!item) throw Error();
-      return item;
+      if (item.state === 'active' && !shareMessage?.trim()) throw Error();
+      return {...item, text:shareMessage};
     }
     function supported(data) {
       try {
@@ -140,19 +151,20 @@
           retry.hidden = item.state === 'closed';
           return;
         }
+        const base = {title:'공개 수색 정보', text:item.text, url};
         const withFile = file && {...base, files:[file]};
         payload = withFile && supported(withFile) ? withFile : supported(base) ? base : null;
-        status.textContent = file ? '공유한 사진은 자동으로 회수되지 않습니다.' :
+        status.textContent = file ? '사진에 안내문과 링크, QR 코드가 함께 들어갑니다.' :
           failed ? '사진을 불러오지 못했습니다. 다시 확인하거나 문구와 링크만 공유할 수 있습니다.' :
           '외부에 공유할 수 있는 사진이 없습니다.';
         retry.hidden = !failed;
-        message.textContent = body;
+        message.textContent = item.text + '\n\n' + url;
         section.hidden = false;
-        img.hidden = save.hidden = !file;
+        preview.hidden = save.hidden = !file;
         share.hidden = !payload;
         share.textContent = payload?.files ? '사진과 함께 공유' : '문구와 링크만 공유';
         find('[data-help]').textContent = payload?.files ?
-          '앱에 따라 사진이나 문구가 빠질 수 있습니다. 게시 전에 확인하고 빠진 내용은 직접 첨부해 주세요.' :
+          '앱에서 본문이 빠져도 사진 속 QR 코드로 사건을 확인할 수 있습니다. 공유한 사진은 자동으로 회수되지 않습니다.' :
           file ? '이 환경에서는 사진을 직접 첨부해 주세요. 사진을 저장하고 문구와 링크를 복사할 수 있습니다.' :
           payload ? '' : '문구와 링크를 복사해 원하는 앱에 붙여넣으세요.';
         expires = Date.now() + lifetime;
@@ -192,7 +204,7 @@
       lock(true);
       try {
         onAttempt?.('link');
-        await navigator.clipboard.writeText(body);
+        await navigator.clipboard.writeText(message.textContent);
         onResult?.('copy', false);
         notice.textContent = '문구와 링크를 복사했습니다.';
       } catch {

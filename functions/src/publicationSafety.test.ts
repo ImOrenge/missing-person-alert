@@ -4,6 +4,8 @@ import {once} from "node:events";
 import type {AddressInfo} from "node:net";
 import express from "express";
 import sharp from "sharp";
+import jsQR from "jsqr";
+import {renderShareCard, shareMessage} from "./share/shareCard";
 import {registerCasePhotos} from "./casePublication";
 import {revisionCache} from "./revisionCache";
 import {projectPublicMissingPerson} from "./publicMissingPersons";
@@ -172,8 +174,24 @@ test("shared JPEG and social card respect external permissions before and after 
   assert.equal(response.status, 200);
   assert.match(response.headers.get("cache-control")!, /no-store/);
   assert.equal(response.headers.get("content-type"), "image/jpeg");
-  const info = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
-  assert.deepEqual([info.width, info.height, info.exif], [24, 48, undefined]);
+  const card = Buffer.from(await response.arrayBuffer());
+  const info = await sharp(card).metadata();
+  assert.deepEqual([info.width, info.height, info.exif], [1080, 1350, undefined]);
+  assert.equal(shareMessage, "공개 수색에 관심을 부탁드립니다. 아래 링크에서 최신 공개 상태를 확인해 주세요. 공개가 종료되면 저장한 사진과 공유한 게시물을 삭제해 주세요.");
+  // EXIF orientation turns the source portrait upright without cropping.
+  const center = await sharp(card).extract({left:540,top:120,width:1,height:1}).raw().toBuffer();
+  const edge = await sharp(card).extract({left:10,top:540,width:1,height:1}).raw().toBuffer();
+  assert.ok(center[2] > 200 && center[0] < 30 && edge[0] > 220);
+  for (const size of [1080, 540]) {
+    const {data,info} = await sharp(card).resize(size).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+    const decoded = jsQR(new Uint8ClampedArray(data), info.width, info.height);
+    assert.equal(decoded?.data, "https://missingalert.kr/share/42");
+  }
+  const longId = "aZ0_-".repeat(40);
+  const longCard = await renderShareCard(sharp(source), longId);
+  const raw = await sharp(longCard).ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  assert.equal(jsQR(new Uint8ClampedArray(raw.data),raw.info.width,raw.info.height)?.data,
+    "https://missingalert.kr/share/" + longId);
   records["displayControls/global"] = {photosEnabled: false, flyerPhotosEnabled: true};
   assert.ok((await preview()).includes(SHARE_FALLBACK_IMAGE));
   assert.equal((await get()).status, 410);

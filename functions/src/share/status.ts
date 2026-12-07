@@ -2,6 +2,7 @@ import type {Express} from "express";
 import type {Firestore} from "firebase-admin/firestore";
 import {candidate, flyerPhotosEnabled, koreanDay, officialPhoto, sourceDeadline} from "../display/policy";
 import {getPublicRegionForAddress} from "../missingPersonSeo";
+import {shareMessage} from "./shareCard";
 import type {SharePageCase} from "./sharePage";
 
 type Data = Record<string, any>;
@@ -105,7 +106,7 @@ export function registerShareStatus(app: Express, db: Firestore) {
     }
     try {
       const results = ids.length ? await readShareStatus(db, [...new Set<string>(ids)]) : [];
-      return res.json({items: results.map((row) => row.status)});
+      return res.json({shareMessage, items: results.map((row) => row.status)});
     } catch {
       return res.status(503).json({error: "현재 공유 상태를 확인할 수 없습니다."});
     }

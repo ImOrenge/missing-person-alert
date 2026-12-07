@@ -641,10 +641,11 @@ test('regional participation shares only a current list link and carries filters
 test('Web Share uses identical JPEG, message and link on map and public detail', async ({page}) => {
   const sharp = require('node:module').createRequire(require.resolve('../../functions/package.json'))('sharp');
   const {buildMissingPersonHtml} = require('../../functions/lib/missingPersonSeo');
+  const {renderShareCard,shareMessage} = require('../../functions/lib/share/shareCard');
   const person = cases[1];
-  const jpeg = await sharp({create:{width:80,height:110,channels:3,background:'#56789a'}}).jpeg().toBuffer();
+  const jpeg = await renderShareCard(sharp({create:{width:80,height:110,channels:3,background:'#56789a'}}),person.id);
   let state = 'active', allowed = true, broken = false;
-  await page.route('**/api/v2/shares/status', r => r.fulfill({json:{items:[{id:person.id,state,sharePhotoAllowed:allowed}]}}));
+  await page.route('**/api/v2/shares/status', r => r.fulfill({json:{shareMessage,items:[{id:person.id,state,sharePhotoAllowed:allowed}]}}));
   await page.route('**/api/v2/shares/photo/*', r => r.fulfill({contentType:'image/jpeg',body:broken ? Buffer.from('bad') : jpeg}));
   await page.route('**/missing/design-adult', r => r.fulfill({contentType:'text/html',body:buildMissingPersonHtml({
     ...person,address:person.location.address,seoVisible:true,updatedAt:new Date('2026-12-01'),
@@ -676,6 +677,11 @@ test('Web Share uses identical JPEG, message and link on map and public detail',
     } else await page.locator('#share-case').click();
     await expect(share).toBeVisible();
     await expect(dialog.locator('img')).toBeVisible();
+    const preview = dialog.locator('.preview');
+    await preview.click();
+    await expect(preview).toHaveAttribute('aria-expanded','true');
+    await preview.click();
+    await expect(preview).toHaveAttribute('aria-expanded','false');
     expect(await dialog.evaluate(d=>d.scrollWidth<=d.clientWidth)).toBe(true);
     await page.screenshot({path:'artifacts/share-check/'+(map?'map':'detail')+'.png'});
     for (const failure of ['AbortError','NotAllowedError']) {
@@ -691,6 +697,7 @@ test('Web Share uses identical JPEG, message and link on map and public detail',
     const sent = await page.evaluate(()=>window.sent[0]);
     expect(sent.bytes).toEqual([...jpeg]);
     expect(sent.type).toBe('image/jpeg');
+    expect(sent.text).toBe(shareMessage);
     expect(sent.url).toBe('https://missingalert.kr/share/design-adult');
     if (first) expect(sent).toEqual(first);
     first = sent;
