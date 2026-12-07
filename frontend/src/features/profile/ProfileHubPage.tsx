@@ -1,3 +1,4 @@
+import '../../styles/features/profile-hub.css';
 import React from 'react';
 import { Bell, FileText, UserCircle } from 'lucide-react';
 

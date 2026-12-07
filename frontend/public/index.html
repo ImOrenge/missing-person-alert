@@ -2,35 +2,37 @@
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
+    <script defer src="/portal-vitals.js" referrerpolicy="no-referrer"></script>
     <link rel="icon" type="image/png" sizes="512x512" href="%PUBLIC_URL%/icons/pwa-icon-512.png" />
     <link rel="alternate icon" type="image/png" href="%PUBLIC_URL%/icons/pwa-icon-64.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#ff4d4f" />
+    <meta name="theme-color" content="#17324d" />
     <meta name="application-name" content="실종자알림" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="실종자알림" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="msapplication-TileColor" content="#ff4d4f" />
+    <meta name="msapplication-TileColor" content="#17324d" />
     <meta name="format-detection" content="telephone=no,email=no" />
     <meta name="color-scheme" content="light" />
     <meta name="supported-color-schemes" content="light" />
     <meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1" />
     <meta
       name="description"
-      content="전국 실종자 현황을 지도와 목록에서 확인하고 이름·지역·인상착의로 검색하세요. 경찰청 안전Dream 공개 정보를 바탕으로 최근 실종자, 실종아동, 치매환자·장애인 실종 정보를 제공합니다."
+      content="경찰청 안전Dream 공개 데이터를 기반으로 전국 실종자 현황과 최근 실종 정보, 지역별 실종자 명단을 확인하고 관심 지역 알림을 설정하세요."
     />
     <link rel="apple-touch-icon" sizes="180x180" href="%PUBLIC_URL%/icons/pwa-icon-192.png" />
     <link rel="apple-touch-icon" sizes="192x192" href="%PUBLIC_URL%/icons/pwa-icon-192.png" />
     <link rel="apple-touch-icon" sizes="512x512" href="%PUBLIC_URL%/icons/pwa-icon-maskable-512.png" />
     <link rel="mask-icon" href="%PUBLIC_URL%/icons/icon-mono-light.svg" color="#ffffff" />
     <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
+    <link rel="stylesheet" href="%PUBLIC_URL%/portal-shell.css?v=20261206c" />
     <link rel="canonical" href="https://missingalert.kr/" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ko_KR" />
     <meta property="og:site_name" content="MissingAlert" />
-    <meta property="og:title" content="MissingAlert | 실종자 공식정보·지도·제보" />
-    <meta property="og:description" content="전국 실종자 현황을 지도와 목록에서 확인하고 경찰청 공개정보의 출처와 최근 확인 시각을 살펴보세요." />
+    <meta property="og:title" content="MissingAlert - 전국 실종자 현황과 지역 알림" />
+    <meta property="og:description" content="경찰청 안전Dream 공개 데이터를 기반으로 전국 실종자 현황과 최근 실종 정보, 지역별 실종자 명단을 확인하고 관심 지역 알림을 설정하세요." />
     <meta property="og:image" content="https://missingalert.kr/images/missingalert-share-fallback-v1.png" />
     <meta property="og:url" content="https://missingalert.kr/" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -38,25 +40,34 @@
     <style>
       .static-home-shell{max-width:760px;margin:0 auto;padding:32px 18px;font-family:system-ui,-apple-system,"Noto Sans KR",sans-serif;color:#172033}
       .static-home-shell h1{font-size:clamp(1.7rem,6vw,2.5rem);line-height:1.25;margin:0 0 12px}.static-home-shell p{line-height:1.7;color:#425168}
-      .static-home-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.static-home-links a{padding:11px 14px;border:1px solid #dfe5ec;border-radius:999px;color:#173554;font-weight:800;text-decoration:none}
+      .static-home-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}.static-home-links a{padding:11px 14px;border:1px solid #dfe5ec;border-radius:2px;color:#173554;font-weight:600;text-decoration:none}
+    .static-home-shell input,.static-home-shell button{box-sizing:border-box;max-width:100%;min-height:44px;font-size:16px;padding:8px}.static-home-shell li{margin:12px 0;line-height:1.6;overflow-wrap:anywhere}.static-home-shell td,.static-home-shell th{padding:6px;text-align:right}
     </style>
 
-    <title>MissingAlert | 실종자 공식정보·지도·제보</title>
+    <title>전국 실종자 현황·지도·지역 알림 | MissingAlert</title>
+    <script id="public-page-schema" type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"MissingAlert","url":"https://missingalert.kr/","publisher":{"@id":"https://missingalert.kr/#organization"}},{"@type":"Organization","@id":"https://missingalert.kr/#organization","name":"MissingAlert","url":"https://missingalert.kr/"}]}</script>
   </head>
   <body>
     <noscript>JavaScript 없이도 <a href="/missing">공식 실종자 검색·조회 페이지</a>에서 최신 공개 수색 정보를 확인할 수 있습니다.</noscript>
     <div id="root">
       <main class="static-home-shell">
-        <h1>전국 실종자 공개정보·지도·제보</h1>
+        <h1>전국 실종자 현황 및 실종 알림</h1>
         <p>경찰청 안전Dream에서 현재 공개 중인 수색 정보를 이름·지역·인상착의로 확인하고, 최근 실종자·지역별 현황·공식 신고 및 제보 방법을 찾아보세요.</p>
+        <form action="/search" role="search"><label for="home-query">이름·초성, 지역, 인상착의</label> <input id="home-query" name="q" type="search" maxlength="80" autocomplete="off" required pattern="(?!.*(?:[0-9０-９][.\s\-．－]*){7})(?!.*@)(?!.*[0-9]{2,3}\-[0-9]{3,4}\-[0-9]{4}).*" title="연락처나 개인 식별번호는 입력하지 마세요" /> <button>검색</button></form>
         <nav class="static-home-links" aria-label="실종자 정보 바로가기">
+          <a href="/search?mode=appearance">실종일·나이·옷차림으로 찾기</a>
+          <a href="/alerts">내 지역 실종 알림 받기</a>
           <a href="/missing">전국 실종자 조회</a>
           <a href="/missing/recent">최근 실종자</a>
+          <a href="/missing/long-term">장기 실종자 명단</a>
+          <a href="/missing/elderly">고령 실종자 명단</a>
+          <a href="/participate">지역사회 참여</a>
           <a href="/missing/statistics">지역별 공개 현황</a>
           <a href="/map">지도에서 확인</a>
           <a href="/guide/missing-report">실종 신고 방법</a>
           <a href="/guide/report-sighting">실종자 목격 제보</a>
         </nav>
+        <div id="public-snapshot"></div>
       </main>
     </div>
     <script>

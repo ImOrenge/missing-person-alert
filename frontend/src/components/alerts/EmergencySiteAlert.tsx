@@ -44,7 +44,7 @@ export default function EmergencySiteAlert({ announcement }: EmergencySiteAlertP
 
   return (
     <section
-      className="relative z-[70] border-b border-red-950/20 bg-red-800 px-4 py-3 text-white shadow-sm"
+      className="relative z-[70] border-b border-red-950/20 bg-red-800 px-4 py-3 text-white "
       role={announceRevision ? 'alert' : 'region'}
       aria-live={announceRevision ? 'assertive' : 'off'}
       aria-label="긴급 안전 알림"
@@ -53,8 +53,8 @@ export default function EmergencySiteAlert({ announcement }: EmergencySiteAlertP
         <AlertTriangle className="mt-0.5 flex-none text-amber-200" size={20} aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <strong className="text-sm font-black">{announcement.title || '긴급 안전 알림'}</strong>
-            <span className="rounded bg-white/15 px-1.5 py-0.5 text-[10px] font-bold">
+            <strong className="text-sm font-bold">{announcement.title || '긴급 안전 알림'}</strong>
+            <span className="rounded bg-white/15 px-1.5 py-0.5 text-sm font-bold">
               {announcement.sourceLabel || '운영 공지'}
             </span>
           </div>
@@ -63,19 +63,19 @@ export default function EmergencySiteAlert({ announcement }: EmergencySiteAlertP
         {announcement.action?.href && (
           <a
             href={announcement.action.href}
-            className="hidden flex-none items-center gap-1 rounded-lg bg-white px-3 py-2 text-xs font-black text-red-800 hover:bg-red-50 sm:flex"
+            className="hidden flex-none items-center gap-1 rounded-sm bg-white px-3 py-2 text-sm font-bold text-red-800 hover:bg-red-50 sm:flex"
           >
             {announcement.action.label} <ArrowRight size={14} aria-hidden="true" />
           </a>
         )}
         {announcement.dismissible === true && (
-          <button type="button" onClick={dismiss} className="flex-none rounded-lg p-1.5 hover:bg-white/15" aria-label="긴급 알림 닫기">
+          <button type="button" onClick={dismiss} className="flex-none rounded-sm p-1.5 hover:bg-white/15" aria-label="긴급 알림 닫기">
             <X size={18} aria-hidden="true" />
           </button>
         )}
       </div>
       {announcement.action?.href && (
-        <a href={announcement.action.href} className="mx-auto mt-2 flex max-w-7xl items-center gap-1 text-xs font-black underline underline-offset-2 sm:hidden">
+        <a href={announcement.action.href} className="mx-auto mt-2 flex max-w-7xl items-center gap-1 text-sm font-bold underline underline-offset-2 sm:hidden">
           {announcement.action.label} <ArrowRight size={13} aria-hidden="true" />
         </a>
       )}

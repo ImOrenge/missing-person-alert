@@ -3,7 +3,8 @@ const admin = require("firebase-admin");
 const crypto = require("crypto");
 const {getGcloudCredential} = require("./gcloud-credential.js");
 
-const ROLES = new Set(["reportModerator", "seniorModerator", "agencyOperator", "privacyOfficer", "systemAdmin"]);
+const PHOTO_ROLES = new Set(["flyerPhotoPublisher", "displayPhotoPublisher"]);
+const ROLES = new Set(["reportModerator", "seniorModerator", "agencyOperator", "privacyOfficer", "systemAdmin", ...PHOTO_ROLES]);
 const args = process.argv.slice(2);
 const value = (name) => {
   const index = args.indexOf(name);
@@ -36,18 +37,42 @@ const hash = (input) => crypto.createHash("sha256").update(input).digest("hex").
   const user = email ? await auth.getUserByEmail(email) : await auth.getUser(uidArg);
   const uid = user.uid;
   const claims = {...(user.customClaims || {})};
-  delete claims.admin;
+  if (!PHOTO_ROLES.has(role)) delete claims.admin;
+  if (PHOTO_ROLES.has(role) && action === "grant" && claims.privacyOfficer !== true) {
+    throw new Error("PRIVACY_OFFICER_REQUIRED");
+  }
   if (action === "grant") claims[role] = true;
   else delete claims[role];
   await auth.setCustomUserClaims(uid, claims);
-  await admin.firestore().collection("roleAuditLogs").add({
+  const audit = {
     action: `reporting_role_${action}`,
     role,
     targetUidHash: hash(uid),
     actorHash: hash(actor),
     ticket: String(ticket).slice(0, 100),
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-  });
+  };
+  // Firestore's Node client rejects the custom gcloud credential accepted by Auth.
+  if (process.env.USE_GCLOUD_CREDENTIAL === "true" && !process.env.FIRESTORE_EMULATOR_HOST) {
+    const project = admin.app().options.projectId;
+    const {access_token} = await getGcloudCredential().getAccessToken();
+    const root = `projects/${project}/databases/(default)/documents`;
+    const fields = Object.fromEntries(Object.entries(audit).map(([key, stringValue]) => [key, {stringValue}]));
+    const result = await fetch(`https://firestore.googleapis.com/v1/${root}:commit`, {
+      method: "POST",
+      headers: {Authorization: `Bearer ${access_token}`, "x-goog-user-project": project, "Content-Type": "application/json"},
+      body: JSON.stringify({writes: [{
+        update: {name: `${root}/roleAuditLogs/${crypto.randomUUID()}`, fields},
+        currentDocument: {exists: false},
+        updateTransforms: [{fieldPath: "createdAt", setToServerValue: "REQUEST_TIME"}],
+      }]}),
+    });
+    if (!result.ok) throw new Error(`CLAIMS_UPDATED_AUDIT_FAILED_${result.status}`);
+  } else {
+    await admin.firestore().collection("roleAuditLogs").add({
+      ...audit,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
+  }
   console.log(JSON.stringify({success: true, action, role, targetUidHash: hash(uid), tokenRefreshRequired: true}));
 })().catch((error) => {
   console.error(JSON.stringify({success: false, error: String(error?.code || error?.message || "ROLE_UPDATE_FAILED").slice(0, 160)}));

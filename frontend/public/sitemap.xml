@@ -1,36 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<?xml-stylesheet type="text/css" href="https://www.xml-sitemaps.com/css/sitemap.css"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
-
-  <url>
-       <loc>https://missingalert.kr/</loc>
-       <lastmod>2026-08-24T12:32:37+00:00</lastmod>
-       <changefreq>daily</changefreq>
-       <priority>1.0000</priority>
-  </url>
-
-  <url>
-       <loc>https://missingalert.kr/map</loc>
-       <lastmod>2026-08-24T12:32:37+00:00</lastmod>
-       <changefreq>daily</changefreq>
-       <priority>0.9000</priority>
-  </url>
-  <url>
-       <loc>https://missingalert.kr/statistics</loc>
-       <lastmod>2026-08-26T00:00:00+09:00</lastmod>
-       <changefreq>monthly</changefreq>
-       <priority>0.8000</priority>
-  </url>
-  <url>
-       <loc>https://missingalert.kr/impact</loc>
-       <lastmod>2026-08-26T00:00:00+09:00</lastmod>
-       <changefreq>monthly</changefreq>
-       <priority>0.7000</priority>
-  </url>
-  <url>
-       <loc>https://missingalert.kr/about/data</loc>
-       <lastmod>2026-08-26T00:00:00+09:00</lastmod>
-       <changefreq>monthly</changefreq>
-       <priority>0.7000</priority>
-  </url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://missingalert.kr/</loc></url>
+  <url><loc>https://missingalert.kr/map</loc></url>
+  <url><loc>https://missingalert.kr/statistics</loc></url>
+  <url><loc>https://missingalert.kr/about/transparency</loc></url>
+  <url><loc>https://missingalert.kr/about/data</loc></url>
+  <url><loc>https://missingalert.kr/impact</loc></url>
+  <url><loc>https://missingalert.kr/alerts</loc></url>
 </urlset>

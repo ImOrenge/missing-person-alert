@@ -64,7 +64,7 @@ interface RegionBarChartProps {
 const RegionBarChart: React.FC<RegionBarChartProps> = ({ data, selectedId, onSelect, emptyMessage, reduceMotion }) => {
   if (data.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">
+      <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">
         <BarChart3 className="mb-3 h-8 w-8 text-gray-300" />
         <p>{emptyMessage ?? '선택한 기간에 대한 데이터가 없습니다.'}</p>
       </div>
@@ -99,7 +99,7 @@ const RegionBarChart: React.FC<RegionBarChartProps> = ({ data, selectedId, onSel
           >
             <div className="flex items-center justify-between text-sm font-medium text-slate-700">
               <span className="flex items-center gap-2">
-                <span className={`text-xs font-black tracking-wide ${isSelected ? 'text-red-600' : 'text-slate-400'}`}>
+                <span className={`text-sm font-bold tracking-wide ${isSelected ? 'text-red-600' : 'text-slate-400'}`}>
                   {String(data.indexOf(region) + 1).padStart(2, '0')}
                 </span>
                 {region.regionName}
@@ -110,12 +110,12 @@ const RegionBarChart: React.FC<RegionBarChartProps> = ({ data, selectedId, onSel
             </div>
             <div className="mt-3 h-2 rounded-full bg-slate-100" role="presentation">
               <div
-                className={`h-2 rounded-full transition-all ${isSelected ? 'bg-red-500' : 'bg-gradient-to-r from-red-500 to-red-600 group-disabled:bg-red-300'}`}
+                className={`h-2 rounded-full transition-all ${isSelected ? 'bg-red-500' : 'bg-red-600 group-disabled:bg-red-300'}`}
                 style={{ width: `${ratio}%` }}
                 title={`${region.regionName}: ${region.totalInRange.toLocaleString()}건`}
               />
             </div>
-            <div className="mt-2 text-xs text-slate-500">
+            <div className="mt-2 text-sm text-slate-500">
               {region.activeInRange > 0 ? (
                 <span>활성 사례 {region.activeInRange.toLocaleString()}건</span>
               ) : (
@@ -145,7 +145,7 @@ interface SubRegionBarChartProps {
 const SubRegionBarChart: React.FC<SubRegionBarChartProps> = ({ data, selectedId, onSelect, reduceMotion }) => {
   if (data.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">
+      <div className="flex flex-col items-center justify-center rounded-none border border-dashed border-gray-300 px-6 py-10 text-center text-sm text-gray-500">
         <BarChart3 className="mb-3 h-8 w-8 text-gray-300" />
         <p>선택한 지역에 대한 하위 데이터가 없습니다.</p>
       </div>
@@ -178,7 +178,7 @@ const SubRegionBarChart: React.FC<SubRegionBarChartProps> = ({ data, selectedId,
           >
             <div className="flex items-center justify-between text-sm font-medium text-slate-700">
               <span className="flex items-center gap-2">
-                <span className={`text-xs font-black tracking-wide ${isSelected ? 'text-blue-600' : 'text-slate-400'}`}>
+                <span className={`text-sm font-bold tracking-wide ${isSelected ? 'text-blue-600' : 'text-slate-400'}`}>
                   {String(data.indexOf(subRegion) + 1).padStart(2, '0')}
                 </span>
                 {subRegion.name}
@@ -189,12 +189,12 @@ const SubRegionBarChart: React.FC<SubRegionBarChartProps> = ({ data, selectedId,
             </div>
             <div className="mt-3 h-2 rounded-full bg-slate-100" role="presentation">
               <div
-                className={`h-2 rounded-full transition-all ${isSelected ? 'bg-blue-500' : 'bg-gradient-to-r from-blue-400 to-blue-600'}`}
+                className={`h-2 rounded-full transition-all ${isSelected ? 'bg-blue-500' : 'bg-blue-600'}`}
                 style={{ width: `${ratio}%` }}
                 title={`${subRegion.name}: ${subRegion.totalInRange.toLocaleString()}건`}
               />
             </div>
-            <div className="mt-2 text-xs text-slate-500">
+            <div className="mt-2 text-sm text-slate-500">
               {subRegion.activeInRange > 0 ? (
                 <span>활성 사례 {subRegion.activeInRange.toLocaleString()}건</span>
               ) : (
@@ -221,7 +221,7 @@ const SummaryMetric: React.FC<{ label: string; value: number; accent?: 'primary'
       : 'border-l-2 border-slate-300 text-slate-600';
   return (
     <div className={`flex flex-col gap-1 px-4 py-1 text-sm font-medium ${accentClasses}`}>
-      <span className="text-xs uppercase tracking-wide text-slate-400">{label}</span>
+      <span className="text-sm uppercase tracking-wide text-slate-400">{label}</span>
       <span className="text-xl font-semibold">{value.toLocaleString()}건</span>
     </div>
   );
@@ -347,17 +347,17 @@ const TrendComparisonPanel: React.FC<TrendComparisonPanelProps> = ({ sourceLabel
       {/* 모바일 버전 */}
       <section className="border-t border-slate-200 pt-4 md:hidden">
         <div className="flex items-center justify-between">
-          <h4 className="text-xs font-semibold text-slate-700">기간별 추이</h4>
+          <h4 className="text-sm font-semibold text-slate-700">기간별 추이</h4>
           <span className="text-[9px] text-slate-400">기준: {sourceLabel}</span>
         </div>
         <div className="mt-2 grid grid-cols-2 gap-x-4">
           {windows.map((window) => (
             <div key={window.id} className="border-b border-slate-200 py-3">
-              <div className="flex items-center justify-between text-[10px] text-slate-400">
+              <div className="flex items-center justify-between text-sm text-slate-400">
                 <span>{window.label}</span>
                 <span
                   className={`font-semibold ${
-                    window.change === 0 ? 'text-slate-400' : window.change > 0 ? 'text-red-500' : 'text-blue-500'
+                    window.change === 0 ? 'text-slate-400' : window.change > 0 ? 'text-red-700' : 'text-blue-500'
                   }`}
                 >
                   {window.trendLabel}
@@ -376,23 +376,23 @@ const TrendComparisonPanel: React.FC<TrendComparisonPanelProps> = ({ sourceLabel
       <section className="hidden border-t border-slate-200 pt-5 md:block">
         <div className="flex items-center justify-between">
           <h4 className="text-sm font-semibold text-slate-700">기간별 신고 추이 비교</h4>
-          <span className="text-xs text-slate-400">기준: {sourceLabel}</span>
+          <span className="text-sm text-slate-400">기준: {sourceLabel}</span>
         </div>
         <div className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-2">
           {windows.map((window) => (
             <div key={window.id} className="border-b border-slate-200 pb-4">
-              <div className="flex items-center justify-between text-xs text-slate-400">
+              <div className="flex items-center justify-between text-sm text-slate-400">
                 <span>{window.label}</span>
                 <span
                   className={`font-semibold ${
-                    window.change === 0 ? 'text-slate-400' : window.change > 0 ? 'text-red-500' : 'text-blue-500'
+                    window.change === 0 ? 'text-slate-400' : window.change > 0 ? 'text-red-700' : 'text-blue-500'
                   }`}
                 >
                   {window.trendLabel}
                 </span>
               </div>
               <Sparkline data={window.totals} />
-              <div className="mt-2 text-xs text-slate-500">
+              <div className="mt-2 text-sm text-slate-500">
                 최근 {window.totals[window.totals.length - 1].toLocaleString()}건
               </div>
             </div>
@@ -845,7 +845,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
         aria-labelledby="region-stats-modal-title"
         className={isPage
           ? 'relative flex min-h-0 w-full flex-col overflow-hidden bg-transparent'
-          : 'relative flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden bg-white shadow-2xl ring-1 ring-slate-900/10 sm:rounded-3xl'}
+          : 'relative flex h-full min-h-0 w-full max-w-5xl flex-col overflow-hidden bg-white  ring-1 ring-slate-900/10 sm:rounded-none'}
         style={modalContentStyle}
         onMouseDown={(event) => event.stopPropagation()}
       >
@@ -858,7 +858,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
               </h2>
               {hasFreshData && (
                 <span
-                  className="inline-flex items-center rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-600"
+                  className="inline-flex items-center rounded-sm bg-red-100 px-1.5 py-0.5 text-sm font-semibold text-red-600"
                   aria-label="최근 24시간 내 데이터 업데이트됨"
                 >
                   New
@@ -866,14 +866,14 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
               )}
             </div>
             <div className="flex items-center gap-2">
-              <div className="flex rounded-full bg-slate-100 p-0.5">
+              <div className="flex rounded-sm bg-slate-100 p-0.5">
                 {RANGE_OPTIONS.map((option) => (
                   <button
                     key={option.id}
                     type="button"
                     onClick={() => setRange(option.id)}
-                    className={`rounded-full px-2 py-1 text-[10px] font-semibold transition ${
-                      range === option.id ? 'bg-white text-red-600 shadow-sm ring-1 ring-red-100' : 'text-slate-500'
+                    className={`rounded-sm px-2 py-1 text-sm font-semibold transition ${
+                      range === option.id ? 'bg-white text-red-600  ring-1 ring-red-100' : 'text-slate-500'
                     }`}
                   >
                     {option.label}
@@ -883,14 +883,14 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm ring-1 ring-slate-200"
+                className="flex h-8 w-8 items-center justify-center rounded-sm bg-white text-slate-400  ring-1 ring-slate-200"
                 aria-label={isPage ? '대시보드로 돌아가기' : '모달 닫기'}
               >
                 <X className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
-          <div className="text-[10px] text-slate-400">
+          <div className="text-sm text-slate-400">
             {updatedAtText ? `최신: ${updatedAtText}` : '업데이트 중...'}
           </div>
         </div>
@@ -904,7 +904,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
               </h2>
               {hasFreshData && (
                 <span
-                  className="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-600"
+                  className="inline-flex items-center rounded-sm bg-red-100 px-2 py-0.5 text-sm font-semibold text-red-600"
                   aria-label="최근 24시간 내 데이터 업데이트됨"
                 >
                   New
@@ -914,7 +914,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
             <p className="text-sm text-slate-500">
               Firestore 기반 집계 데이터를 기준으로 지역별 실종 신고 건수를 제공합니다. 통계는 1시간마다 자동 갱신됩니다.
             </p>
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
+            <div className="flex flex-wrap items-center gap-3 text-sm text-slate-400">
               <span className="inline-flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5" aria-hidden />
                 {updatedAtText ? <span>최신 업데이트: {updatedAtText}</span> : <span>업데이트 시각을 불러오는 중...</span>}
@@ -931,21 +931,21 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                   <ExternalLink className="h-3 w-3" aria-hidden />
                 </a>
               </span>
-              <span className="inline-flex items-center gap-1 text-red-500">
+              <span className="inline-flex items-center gap-1 text-red-700">
                 <Phone className="h-3.5 w-3.5" aria-hidden />
                 {SUPPORT_CONTACT_LABEL}
               </span>
             </div>
           </div>
           <div className="flex items-center justify-between gap-3 md:flex-col md:items-end">
-            <div className="flex rounded-full bg-slate-100 p-1">
+            <div className="flex rounded-sm bg-slate-100 p-1">
               {RANGE_OPTIONS.map((option) => (
                 <button
                   key={option.id}
                   type="button"
                   onClick={() => setRange(option.id)}
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                    range === option.id ? 'bg-white text-red-600 shadow-sm ring-1 ring-red-100' : 'text-slate-500 hover:text-slate-700'
+                  className={`rounded-sm px-3 py-1.5 text-sm font-semibold transition ${
+                    range === option.id ? 'bg-white text-red-600  ring-1 ring-red-100' : 'text-slate-500 hover:text-slate-700'
                   }`}
                 >
                   {option.label}
@@ -955,7 +955,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
             <button
               type="button"
               onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-slate-400 shadow-sm ring-1 ring-slate-200 transition hover:text-slate-600"
+              className="flex h-10 w-10 items-center justify-center rounded-sm bg-white text-slate-400  ring-1 ring-slate-200 transition hover:text-slate-600"
                 aria-label={isPage ? '대시보드로 돌아가기' : '모달 닫기'}
             >
               <X className="h-4 w-4" />
@@ -965,7 +965,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
 
         <div className={`flex-1 min-h-0 overflow-y-auto px-3 py-3 md:px-10 md:py-8 ${isPage ? 'bg-transparent' : 'bg-[#fbfcfe]'}`}>
           {!showSkeleton && error && (
-            <div className="mb-4 flex items-center gap-3 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-600">
+            <div className="mb-4 flex items-center gap-3 rounded-none bg-red-50 px-4 py-3 text-sm text-red-600">
               <AlertCircle className="h-5 w-5" />
               <span>{error}</span>
             </div>
@@ -974,25 +974,25 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
           {showSkeleton ? (
             <div className="space-y-4 animate-pulse">
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="h-24 rounded-2xl bg-white/60 shadow-sm ring-1 ring-slate-100" />
-                <div className="h-24 rounded-2xl bg-white/60 shadow-sm ring-1 ring-slate-100" />
-                <div className="h-24 rounded-2xl bg-white/60 shadow-sm ring-1 ring-slate-100" />
-                <div className="h-24 rounded-2xl bg-white/60 shadow-sm ring-1 ring-slate-100" />
+                <div className="h-24 rounded-none bg-white/60  ring-1 ring-slate-100" />
+                <div className="h-24 rounded-none bg-white/60  ring-1 ring-slate-100" />
+                <div className="h-24 rounded-none bg-white/60  ring-1 ring-slate-100" />
+                <div className="h-24 rounded-none bg-white/60  ring-1 ring-slate-100" />
               </div>
-              <div className="h-36 rounded-2xl bg-white/60 shadow-sm ring-1 ring-slate-100" />
-              <div className="h-56 rounded-2xl bg-white/60 shadow-sm ring-1 ring-slate-100" />
-              <div className="h-28 rounded-2xl bg-white/60 shadow-sm ring-1 ring-slate-100" />
+              <div className="h-36 rounded-none bg-white/60  ring-1 ring-slate-100" />
+              <div className="h-56 rounded-none bg-white/60  ring-1 ring-slate-100" />
+              <div className="h-28 rounded-none bg-white/60  ring-1 ring-slate-100" />
             </div>
           ) : (
             <div className="flex flex-col gap-3 md:gap-5">
               {/* 모바일: 요약 메트릭과 상위 지역을 컴팩트하게 */}
               <div className="grid grid-cols-2 gap-x-4 border-y border-slate-200 py-3 md:hidden">
-                <div className="flex flex-col gap-1 border-l-2 border-red-500 px-3 py-1 text-xs">
-                  <span className="text-[10px] uppercase tracking-wide text-slate-400">총 신고</span>
+                <div className="flex flex-col gap-1 border-l-2 border-red-500 px-3 py-1 text-sm">
+                  <span className="text-sm uppercase tracking-wide text-slate-400">총 신고</span>
                   <span className="text-base font-semibold text-red-600">{totals.totalCases.toLocaleString()}</span>
                 </div>
-                <div className="flex flex-col gap-1 border-l-2 border-slate-300 px-3 py-1 text-xs">
-                  <span className="text-[10px] uppercase tracking-wide text-slate-400">활성</span>
+                <div className="flex flex-col gap-1 border-l-2 border-slate-300 px-3 py-1 text-sm">
+                  <span className="text-sm uppercase tracking-wide text-slate-400">활성</span>
                   <span className="text-base font-semibold text-slate-600">{totals.activeCases.toLocaleString()}</span>
                 </div>
               </div>
@@ -1006,26 +1006,26 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
               {/* 모바일: 상위 지역 컴팩트 버전 */}
               <div className="space-y-3 border-y border-slate-200 py-4 md:hidden">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-xs font-semibold text-slate-700">상위 지역 Top 3</h3>
+                  <h3 className="text-sm font-semibold text-slate-700">상위 지역 Top 3</h3>
                 </div>
                 <div className="flex flex-col">
                   {topRegions.length > 0 ? (
                     topRegions.map((region, index) => (
                       <div
                         key={region.regionId}
-                        className="flex items-center justify-between border-b border-slate-200 py-2.5 text-xs font-medium text-slate-600"
+                        className="flex items-center justify-between border-b border-slate-200 py-2.5 text-sm font-medium text-slate-600"
                       >
                         <span className="flex items-center gap-1.5">
-                          <span className="text-[10px] font-black text-red-500">
+                          <span className="text-sm font-bold text-red-700">
                             {index + 1}
                           </span>
                           {region.regionName}
                         </span>
-                        <span className="text-xs font-semibold text-slate-800">{region.totalInRange.toLocaleString()}건</span>
+                        <span className="text-sm font-semibold text-slate-800">{region.totalInRange.toLocaleString()}건</span>
                       </div>
                     ))
                   ) : (
-                    <div className="rounded-lg border border-dashed border-slate-200 px-3 py-4 text-center text-[10px] text-slate-400">
+                    <div className="rounded-sm border border-dashed border-slate-200 px-3 py-4 text-center text-sm text-slate-400">
                       상위 지역 데이터 없음
                     </div>
                   )}
@@ -1036,7 +1036,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
               <div className="hidden space-y-5 border-l border-slate-200 pl-6 md:col-span-5 md:block">
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold text-slate-700">상위 영향 지역</h3>
-                  <span className="text-xs text-slate-400">선택한 기간 기준 Top 3</span>
+                  <span className="text-sm text-slate-400">선택한 기간 기준 Top 3</span>
                 </div>
                 <div className="flex flex-col gap-2">
                   {topRegions.length > 0 ? (
@@ -1046,7 +1046,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                         className="flex items-center justify-between border-b border-slate-200 py-3 text-sm font-medium text-slate-600"
                       >
                         <span className="flex items-center gap-2">
-                          <span className="text-xs font-black text-red-500">
+                          <span className="text-sm font-bold text-red-700">
                             {index + 1}
                           </span>
                           {region.regionName}
@@ -1055,7 +1055,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                       </div>
                     ))
                   ) : (
-                    <div className="rounded-lg border border-dashed border-slate-200 px-3 py-6 text-center text-xs text-slate-400">
+                    <div className="rounded-sm border border-dashed border-slate-200 px-3 py-6 text-center text-sm text-slate-400">
                       상위 지역 데이터를 계산할 수 없습니다.
                     </div>
                   )}
@@ -1065,7 +1065,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
               {/* 모바일에서만 패널 전환 버튼 표시 */}
               <div className="flex items-center justify-center md:hidden">
                 <div
-                  className="flex w-full rounded-full bg-white p-0.5 shadow-sm ring-1 ring-slate-200"
+                  className="flex w-full rounded-sm bg-white p-0.5  ring-1 ring-slate-200"
                   role="tablist"
                   aria-label="통계 패널 전환"
                 >
@@ -1077,7 +1077,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                         type="button"
                         role="tab"
                         aria-selected={isActive}
-                        className={`flex-1 rounded-full px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${isActive ? 'bg-red-600 text-white shadow-sm' : 'text-slate-500'}`}
+                        className={`flex-1 rounded-sm px-3 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${isActive ? 'bg-red-600 text-white ' : 'text-slate-500'}`}
                         onClick={() => setActivePanel(option.id)}
                       >
                         {option.label}
@@ -1110,12 +1110,12 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                       mode={heatmapMode}
                       onModeChange={setHeatmapMode}
                     />
-                    <details className="border-b border-slate-200 py-3 text-[10px] text-slate-500">
-                      <summary className="flex cursor-pointer items-center gap-1.5 text-xs font-semibold text-slate-600">
+                    <details className="border-b border-slate-200 py-3 text-sm text-slate-500">
+                      <summary className="flex cursor-pointer items-center gap-1.5 text-sm font-semibold text-slate-600">
                         <Info className="h-3 w-3" />
                         데이터 안내
                       </summary>
-                      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-[10px]">
+                      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-sm">
                         <li>Firestore 집계 데이터 기반</li>
                         <li>1시간마다 자동 업데이트</li>
                         <li>신고 건수 기준 통계</li>
@@ -1127,14 +1127,14 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                     <div className="border-y border-slate-200 py-3">
                       <div className="flex flex-col gap-2 border-b border-slate-100 pb-2">
                         <div className="flex flex-col gap-1">
-                          <nav className="flex items-center gap-1 text-[10px] text-slate-400" aria-label="지역 탐색">
+                          <nav className="flex items-center gap-1 text-sm text-slate-400" aria-label="지역 탐색">
                             <button
                               type="button"
                               onClick={() => {
                                 setSelectedRegionId(null);
                                 setSelectedSubRegionId(null);
                               }}
-                              className="flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-slate-500"
+                              className="flex items-center gap-0.5 rounded-sm px-1.5 py-0.5 text-slate-500"
                             >
                               <ChevronLeft className="h-2.5 w-2.5" /> 전체
                             </button>
@@ -1167,7 +1167,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                                 handleRegionSelect(value);
                               }
                             }}
-                            className="w-full rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-200"
+                            className="w-full rounded-sm border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-600 focus:border-red-400 focus:outline-none focus:ring-2 focus:ring-red-200"
                           >
                             <option value="">전체 지역 보기</option>
                             {regionOptions.map((region) => (
@@ -1181,11 +1181,11 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
 
                       {selectedRegionAggregated && (
                         <div className="mt-2 grid grid-cols-2 gap-2">
-                          <div className="flex flex-col gap-1 border-l-2 border-red-500 px-2.5 py-1 text-xs">
+                          <div className="flex flex-col gap-1 border-l-2 border-red-500 px-2.5 py-1 text-sm">
                             <span className="text-[9px] uppercase tracking-wide text-slate-400">선택 신고</span>
                             <span className="text-sm font-semibold text-red-600">{selectedRegionAggregated.totalInRange.toLocaleString()}</span>
                           </div>
-                          <div className="flex flex-col gap-1 border-l-2 border-slate-300 px-2.5 py-1 text-xs">
+                          <div className="flex flex-col gap-1 border-l-2 border-slate-300 px-2.5 py-1 text-sm">
                             <span className="text-[9px] uppercase tracking-wide text-slate-400">활성</span>
                             <span className="text-sm font-semibold text-slate-600">{selectedRegionAggregated.activeInRange.toLocaleString()}</span>
                           </div>
@@ -1194,7 +1194,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
 
                       <div className="mt-2">
                         {loading && (
-                          <div className="mb-2 flex items-center gap-1.5 text-[10px] text-slate-400">
+                          <div className="mb-2 flex items-center gap-1.5 text-sm text-slate-400">
                             <RefreshCw className="h-3 w-3 animate-spin" />
                             불러오는 중...
                           </div>
@@ -1226,12 +1226,12 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                     {selectedSubRegionAggregated && (
                       <div className="border-t border-slate-200 pt-3">
                         <div className="flex items-center justify-between">
-                          <h4 className="text-xs font-semibold text-slate-700">{selectedSubRegionAggregated.name} 최근 추이</h4>
+                          <h4 className="text-sm font-semibold text-slate-700">{selectedSubRegionAggregated.name} 최근 추이</h4>
                           {selectedSubRegionAggregated.latestCaseDate && (
-                            <span className="text-[10px] text-slate-400">최근 {selectedSubRegionAggregated.latestCaseDate}</span>
+                            <span className="text-sm text-slate-400">최근 {selectedSubRegionAggregated.latestCaseDate}</span>
                           )}
                         </div>
-                        <div className="mt-2 space-y-1 text-[10px] text-slate-500">
+                        <div className="mt-2 space-y-1 text-sm text-slate-500">
                           {selectedSubRegionAggregated.daily.slice(-7).map((entry) => (
                             <div key={entry.date} className="flex items-center justify-between border-b border-slate-200 py-1.5">
                               <span>{entry.date}</span>
@@ -1252,7 +1252,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                   <div className="border-b border-slate-200 pb-6">
                     <div className="mb-3 flex items-center justify-between text-sm font-semibold text-slate-700">
                       <span>지도 히트맵</span>
-                      <span className="text-xs font-normal text-slate-400">클릭하여 선택</span>
+                      <span className="text-sm font-normal text-slate-400">클릭하여 선택</span>
                     </div>
                     <MinimapHeatmap
                       metadata={metadata}
@@ -1268,7 +1268,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                       onModeChange={setHeatmapMode}
                     />
                   </div>
-                  <details className="border-b border-slate-200 pb-5 text-xs text-slate-500" open>
+                  <details className="border-b border-slate-200 pb-5 text-sm text-slate-500" open>
                     <summary className="flex cursor-pointer items-center gap-2 text-sm font-semibold text-slate-600">
                       <Info className="h-4 w-4" />
                       데이터 안내
@@ -1286,27 +1286,27 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                   <div>
                     <div className="flex flex-col gap-3 border-b border-slate-200 pb-4">
                       <div className="flex flex-col gap-1">
-                        <nav className="flex items-center gap-1 text-xs text-slate-400" aria-label="지역 탐색">
+                        <nav className="flex items-center gap-1 text-sm text-slate-400" aria-label="지역 탐색">
                           <button
                             type="button"
                             onClick={() => {
                               setSelectedRegionId(null);
                               setSelectedSubRegionId(null);
                             }}
-                            className="flex items-center gap-1 rounded-full px-2 py-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+                            className="flex items-center gap-1 rounded-sm px-2 py-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
                           >
                             <ChevronLeft className="h-3 w-3" /> 전체
                           </button>
                           {selectedRegionAggregated && (
                             <>
                               <ChevronRight className="h-3 w-3" aria-hidden />
-                              <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-500">{selectedRegionAggregated.regionName}</span>
+                              <span className="rounded-sm bg-slate-100 px-2 py-1 text-slate-500">{selectedRegionAggregated.regionName}</span>
                             </>
                           )}
                           {selectedSubRegionAggregated && (
                             <>
                               <ChevronRight className="h-3 w-3" aria-hidden />
-                              <span className="rounded-full bg-blue-100 px-2 py-1 text-blue-600">{selectedSubRegionAggregated.name}</span>
+                              <span className="rounded-sm bg-blue-100 px-2 py-1 text-blue-600">{selectedSubRegionAggregated.name}</span>
                             </>
                           )}
                         </nav>
@@ -1347,7 +1347,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
 
                     <div className="mt-5">
                       {loading && (
-                        <div className="mb-4 flex items-center gap-2 text-xs text-slate-400">
+                        <div className="mb-4 flex items-center gap-2 text-sm text-slate-400">
                           <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                           통계 데이터를 불러오는 중입니다...
                         </div>
@@ -1381,10 +1381,10 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                       <div className="flex items-center justify-between">
                         <h4 className="text-sm font-semibold text-slate-700">{selectedSubRegionAggregated.name} 최근 추이</h4>
                         {selectedSubRegionAggregated.latestCaseDate && (
-                          <span className="text-xs text-slate-400">최근 신고 {selectedSubRegionAggregated.latestCaseDate}</span>
+                          <span className="text-sm text-slate-400">최근 신고 {selectedSubRegionAggregated.latestCaseDate}</span>
                         )}
                       </div>
-                      <div className="mt-3 space-y-2 text-xs text-slate-500">
+                      <div className="mt-3 space-y-2 text-sm text-slate-500">
                         {selectedSubRegionAggregated.daily.slice(-7).map((entry) => (
                           <div key={entry.date} className="flex items-center justify-between border-b border-slate-200 py-2">
                             <span>{entry.date}</span>
@@ -1400,11 +1400,11 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
           )}
         </div>
 
-        <div className={`border-t border-slate-200 px-4 py-4 text-xs text-slate-500 sm:px-6 ${isPage ? 'bg-transparent' : 'bg-white/95 shadow-inner'}`} role="contentinfo">
+        <div className={`border-t border-slate-200 px-4 py-4 text-sm text-slate-500 sm:px-6 ${isPage ? 'bg-transparent' : 'bg-white/95 shadow-inner'}`} role="contentinfo">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
               <span className="inline-flex items-center gap-1">
-                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-red-500' : 'text-slate-400'}`} aria-hidden />
+                <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-red-700' : 'text-slate-400'}`} aria-hidden />
                 마지막 새로고침 {lastFetchedText ?? '정보 없음'}
               </span>
               <span className="inline-flex items-center gap-1 text-slate-400">데이터는 1시간마다 자동 갱신됩니다</span>
@@ -1414,14 +1414,14 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                 href={PRIVACY_GUIDE_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center gap-2 rounded-full border border-slate-200 px-4 py-2 font-semibold text-slate-500 transition hover:bg-slate-100"
+                className="flex items-center justify-center gap-2 rounded-sm border border-slate-200 px-4 py-2 font-semibold text-slate-500 transition hover:bg-slate-100"
               >
                 <Info className="h-3.5 w-3.5" aria-hidden />
                 개인정보 안내
               </a>
               <a
                 href={FEEDBACK_EMAIL}
-                className="flex items-center justify-center gap-2 rounded-full border border-slate-200 px-4 py-2 font-semibold text-slate-500 transition hover:bg-slate-100"
+                className="flex items-center justify-center gap-2 rounded-sm border border-slate-200 px-4 py-2 font-semibold text-slate-500 transition hover:bg-slate-100"
               >
                 피드백 보내기
               </a>
@@ -1429,7 +1429,7 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                 <button
                   type="button"
                   onClick={handleDownloadCsv}
-                  className="hidden rounded-full border border-slate-200 px-4 py-2 font-semibold text-slate-500 transition hover:bg-slate-100 md:inline-flex"
+                  className="hidden rounded-sm border border-slate-200 px-4 py-2 font-semibold text-slate-500 transition hover:bg-slate-100 md:inline-flex"
                 >
                   CSV 다운로드
                 </button>
@@ -1439,14 +1439,14 @@ const StatisticsModal: React.FC<StatisticsModalProps> = ({ isOpen, onClose, isPa
                     void refresh(true);
                   }}
                   disabled={loading}
-                  className="rounded-full border border-slate-200 px-4 py-2 font-semibold text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+                  className="rounded-sm border border-slate-200 px-4 py-2 font-semibold text-slate-500 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   {loading ? '갱신 중...' : '데이터 새로고침'}
                 </button>
                 <button
                   type="button"
                   onClick={onClose}
-                  className="flex flex-1 items-center justify-center rounded-full bg-red-600 px-4 py-2 font-semibold text-white shadow-sm transition hover:bg-red-700 sm:flex-none"
+                  className="flex flex-1 items-center justify-center rounded-sm bg-red-600 px-4 py-2 font-semibold text-white  transition hover:bg-red-700 sm:flex-none"
                   aria-label={isPage ? '대시보드로 돌아가기' : '통계 모달 닫기'}
                 >
                   닫기

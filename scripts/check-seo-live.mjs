@@ -9,6 +9,7 @@ const REGION_SLUGS = [
   'gyeongnam', 'jeju',
 ];
 const GUIDE_PATHS = [
+  '/guide/missing-adult', '/guide/missing-elderly', '/guide/fingerprint-registration', '/guide/missing-prevention',
   '/guide/missing-report',
   '/guide/missing-alert-message',
   '/guide/missing-child-response',
@@ -89,12 +90,18 @@ const run = async () => {
   const regionBodies = new Map();
   const home = await request('/');
   check(home.status === 200, 'home returns 200', `status=${home.status}`);
-  check(title(home.body) === 'MissingAlert | 실종자 공식정보·지도·제보', 'home initial title owns the brand/service intent', title(home.body));
+  check(title(home.body) === '전국 실종자 현황·지도·지역 알림 | MissingAlert', 'home initial title owns the brand/service intent', title(home.body));
   check(canonical(home.body) === `${origin}/`, 'home has a self canonical', canonical(home.body));
   for (const path of ['/missing', '/missing/recent', '/missing/statistics', '/map', '/guide/missing-report', '/guide/report-sighting']) {
     check(home.body.includes(`href="${path}"`), `home links ${path}`);
   }
 
+  for (const path of ['/statistics', '/about/data', '/about/transparency', '/map', '/impact', '/alerts']) {
+    const page = await request(path);
+    check(page.status === 200 && !/noindex/i.test(header(page, 'x-robots-tag')) && !/<meta[^>]*name=["']robots["'][^>]*noindex/i.test(page.body), path + ' is publicly indexable');
+    check(canonical(page.body) === origin + path, path + ' has a self canonical');
+    check(Boolean(title(page.body)) && title(page.body) !== title(home.body), path + ' has its own initial title');
+  }
   const hub = await request('/missing');
   check(hub.status === 200, '/missing returns 200', `status=${hub.status}`);
   check(isIndexable(hub), '/missing is indexable', header(hub, 'x-robots-tag'));
@@ -133,8 +140,14 @@ const run = async () => {
     }
     if (path.startsWith('/guide/')) {
       check(/href="\/missing\/type\/(?:child|dementia|disability)"/.test(response.body), `${path} links a related type hub`);
-      check(response.body.includes('최근 검토일: 2026년 8월 25일'), `${path} exposes the current review date`);
+      check(/최근 검토일: \d{4}년 \d{1,2}월 \d{1,2}일/.test(response.body), `${path} exposes the current review date`);
     }
+  }
+
+  for (const path of ['/missing/long-term', '/missing/elderly']) {
+    const response = await request(path);
+    check(response.status === 200 && canonical(response.body) === origin + path, path + ' serves the canonical list');
+    check(isIndexable(response) === response.body.includes('data-seo-case-id='), path + ' indexes only populated lists');
   }
 
   const robots = await request('/robots.txt');
@@ -184,11 +197,11 @@ const run = async () => {
   check(collectionUrls.includes(`${origin}/missing/recent`), 'collection sitemap includes recent');
   check(collectionUrls.includes(`${origin}/missing/statistics`), 'collection sitemap includes statistics');
   const subRegionUrls = collectionUrls.filter((url) => /\/missing\/region\/[^/]+\/[^/]+$/.test(url));
-  check(subRegionUrls.length === 10, 'collection sitemap contains exactly 10 pilot subregions', `count=${subRegionUrls.length}`);
+  check(new Set(subRegionUrls).size === subRegionUrls.length, 'collection sitemap contains unique eligible districts', `count=${subRegionUrls.length}`);
   await mapWithConcurrency(subRegionUrls, 2, async (subRegionUrl) => {
     const subRegionPath = new URL(subRegionUrl).pathname;
     const [, , , regionSlug, encodedSubRegion] = subRegionPath.split('/');
-    const subRegionName = decodeURIComponent(encodedSubRegion || '');
+    const subRegionName = decodeURIComponent(encodedSubRegion || '').replaceAll('-', ' ');
     const parentPath = `/missing/region/${regionSlug}`;
     const response = await request(subRegionPath);
     const caseIds = [...response.body.matchAll(/data-seo-case-id="([^"]+)"/g)].map((match) => match[1]);
@@ -200,8 +213,8 @@ const run = async () => {
     check(caseIds.length >= 3 && caseIds.length <= 24, `${subRegionPath} has 3 to 24 eligible case cards`, `count=${caseIds.length}`);
     check(uniqueCaseIds.size === caseIds.length, `${subRegionPath} has unique case cards`, `unique=${uniqueCaseIds.size}, total=${caseIds.length}`);
     check(response.body.includes(`href="${parentPath}"`), `${subRegionPath} links its parent region`);
-    check(regionBodies.get(regionSlug)?.includes(`href="${subRegionPath}"`), `${parentPath} links pilot ${subRegionName}`);
-    check(response.body.includes('현재 활성 공식 사건이 3건 이상인 하위 지역만 파일럿 검색 페이지로 제공합니다.'), `${subRegionPath} explains the pilot eligibility rule`);
+    check(regionBodies.get(regionSlug)?.includes(`href="${subRegionPath}"`), `${parentPath} links ${subRegionName}`);
+    check(response.body.includes('공개 수색 정보가 3건 이상인 시·군·구를 별도로 안내합니다.'), `${subRegionPath} explains the district eligibility rule`);
     check(!/utm_(?:source|medium|campaign|content)=/i.test(response.body), `${subRegionPath} has no internal UTM links`);
   });
 

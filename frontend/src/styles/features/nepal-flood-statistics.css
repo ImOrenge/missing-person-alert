@@ -1,0 +1,49 @@
+.f-nepal-flood-stats {
+  margin-top: 1.25rem;
+  overflow: hidden;
+  border: 1px solid #bae6fd;
+  border-radius: var(--portal-radius-card);
+  background: var(--portal-slate-50);
+  box-shadow: none;
+}
+.f-nepal-flood-stats--stale { border-color: #fcd34d; background: var(--portal-slate-50); }
+.f-nepal-flood-stats__header { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.25rem 1.25rem 0; }
+.f-nepal-flood-stats__heading { display: flex; align-items: center; gap: 0.75rem; }
+.f-nepal-flood-stats__icon { display: grid; width: 2.75rem; height: 2.75rem; flex: none; place-items: center; border-radius: var(--portal-radius-control); background: #0c4a6e; color: #fff; }
+.f-nepal-flood-stats__eyebrow { margin: 0 0 0.2rem; color: #0369a1; font-size: .875rem; font-weight: 600; letter-spacing: normal; text-transform: uppercase; }
+.f-nepal-flood-stats h2 { margin: 0; color: #0f172a; font-size: 1.08rem; font-weight: 600; }
+.f-nepal-flood-stats__status { display: inline-flex; min-height: 2rem; align-items: center; gap: 0.35rem; border-radius: var(--portal-radius-control); background: #fef3c7; padding: 0.35rem 0.7rem; color: #92400e; font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.f-nepal-flood-stats__metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; padding: 1rem 1.25rem 1.15rem; }
+.f-nepal-flood-stats__metric { min-width: 0; border: 1px solid rgba(148, 163, 184, 0.3); border-radius: var(--portal-radius-card); background: rgba(255, 255, 255, 0.88); padding: 0.9rem; }
+.f-nepal-flood-stats__metric-label { margin: 0; color: #475569; font-size: .875rem; font-weight: 600; }
+.f-nepal-flood-stats__metric strong { display: block; margin-top: 0.25rem; color: #0f172a; font-size: 1.45rem; font-weight: 600; line-height: 1.25; }
+.f-nepal-flood-stats__metric .f-nepal-flood-stats__paired { font-size: 1rem; line-height: 1.45; }
+.f-nepal-flood-stats__metric .f-nepal-flood-stats__pending { min-height: 2.2rem; font-size: 0.82rem; line-height: 2.2rem; }
+.f-nepal-flood-stats__metric-detail { display: block; margin-top: 0.28rem; color: #475569; font-size: .875rem; font-weight: 700; line-height: 1.35; }
+.f-nepal-flood-stats__time { display: block; margin-top: 0.3rem; color: #64748b; font-size: .875rem; }
+.f-nepal-flood-stats__source-list { display: flex; flex-wrap: wrap; gap: 0 0.65rem; }
+.f-nepal-flood-stats__source, .f-nepal-flood-stats__source-muted { display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.25rem; margin-top: 0.2rem; color: #075985; font-size: .875rem; font-weight: 600; }
+.f-nepal-flood-stats__source:hover { text-decoration: underline; }
+.f-nepal-flood-stats__source:focus-visible { border-radius: var(--portal-radius-control); outline: 3px solid #38bdf8; outline-offset: 2px; }
+.f-nepal-flood-stats__source-muted { color: #94a3b8; }
+.f-nepal-flood-stats__notes { border-top: 1px solid rgba(148, 163, 184, 0.25); background: rgba(255, 255, 255, 0.55); padding: 0.8rem 1.25rem; color: #475569; font-size: .875rem; line-height: 1.5; }
+.f-nepal-flood-stats__notes p { margin: 0; }
+.f-nepal-flood-stats__notes p + p { margin-top: 0.2rem; }
+.f-nepal-flood-stats__notes p:first-child { display: flex; align-items: flex-start; gap: 0.35rem; color: #334155; font-weight: 700; }
+.f-nepal-flood-stats__notes svg { flex: none; margin-top: 0.1rem; }
+.f-nepal-flood-stats__checked { color: #64748b; }
+.f-nepal-flood-stats__connection { display: flex; align-items: flex-start; gap: 0.75rem; margin: 1rem 1.25rem 1.15rem; border-radius: var(--portal-radius-control); background: #fff; padding: 1rem; color: #475569; }
+.f-nepal-flood-stats__connection strong { color: #0f172a; font-size: 0.9rem; }
+.f-nepal-flood-stats__connection p { margin: 0.2rem 0 0; font-size: .875rem; }
+.f-nepal-flood-stats__skeleton { display: block; width: 55%; height: 1.65rem; margin-top: 0.5rem; border-radius: var(--portal-radius-control); background: #e2e8f0; animation: f-nepal-flood-stats-pulse 1.4s ease-in-out infinite; }
+.f-nepal-flood-stats__skeleton--short { width: 72%; height: 0.7rem; margin-top: 0.55rem; }
+@keyframes f-nepal-flood-stats-pulse { 50% { opacity: 0.45; } }
+@media (min-width: 768px) {
+  .f-nepal-flood-stats__header { align-items: center; padding: 1.4rem 1.5rem 0; }
+  .f-nepal-flood-stats__metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 1.15rem 1.5rem 1.3rem; }
+  .f-nepal-flood-stats__metric { padding: 1rem; }
+  .f-nepal-flood-stats__notes { display: flex; flex-wrap: wrap; gap: 0.35rem 1.25rem; padding: 0.85rem 1.5rem; }
+  .f-nepal-flood-stats__notes p + p { margin-top: 0; }
+  .f-nepal-flood-stats__checked { margin-left: auto !important; }
+}
+@media (prefers-reduced-motion: reduce) { .f-nepal-flood-stats__skeleton { animation: none; } }

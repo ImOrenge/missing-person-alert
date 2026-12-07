@@ -1,9 +1,8 @@
 // @ts-nocheck -- CRA's development compiler does not load Jest globals for colocated tests.
-import React from 'react';
-import {act} from 'react-dom/test-utils';
+import React, {act} from 'react';
 import {createRoot, type Root} from 'react-dom/client';
 import OwnReportsPage from './OwnReportsPage';
-import {getOwnReportDetailV2, listOwnReportsV2} from '../../services/reportingService';
+import {getOwnReportDetailV2, listOwnReportsV2, submitAdditionalReportInformation} from '../../services/reportingService';
 
 jest.mock('../../services/reportingService', () => ({
   getOwnReportDetailV2: jest.fn(),
@@ -29,6 +28,7 @@ describe('OwnReportsPage detail disclosure', () => {
   let root: Root;
 
   beforeEach(() => {
+    globalThis.crypto = {getRandomValues: bytes => bytes.fill(3)};
     (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
     (listOwnReportsV2 as jest.Mock).mockResolvedValue([report]);
     (getOwnReportDetailV2 as jest.Mock).mockResolvedValue({...report, description: '파란색 외투를 입고 역 방향으로 이동했습니다.', mediaCount: 2});
@@ -41,6 +41,33 @@ describe('OwnReportsPage detail disclosure', () => {
     act(() => root.unmount());
     container.remove();
     jest.clearAllMocks();
+  });
+
+  it('allows voluntary private supplements without requiring a moderator request', async () => {
+    (listOwnReportsV2 as jest.Mock).mockResolvedValue([{...report,canSupplement:true}]);
+    await act(async()=>root.render(<OwnReportsPage mediaEnabled />));
+    await act(async()=>click(container,'추가 제보하기'));
+    expect(container.querySelector('input[type=file]')).not.toBeNull();
+    const input=container.querySelector('textarea')!;
+    const message='추가로 기억나는 목격 정보입니다.';
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value')!.set!.call(input,message);
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await act(async()=>click(container,'추가정보 제출'));
+    expect(submitAdditionalReportInformation).toHaveBeenCalledWith(report.reportId,1,message,{
+      clientRequestId:expect.stringMatching(/^supp_[a-f0-9]{32}$/),mediaIds:[],
+    });
+    expect(container.textContent).toContain('비공개로 접수했습니다');
+  });
+
+  it('hides submission controls for closed reports and disabled submissions', async()=>{
+    (listOwnReportsV2 as jest.Mock).mockResolvedValue([{...report,canSupplement:false}]);
+    await act(async()=>root.render(<OwnReportsPage />));
+    expect(container.querySelector('textarea')).toBeNull();
+    (listOwnReportsV2 as jest.Mock).mockResolvedValue([{...report,canSupplement:true}]);
+    await act(async()=>root.render(<OwnReportsPage key="disabled" submissionEnabled={false}/>));
+    expect(container.querySelector('textarea')).toBeNull();
   });
 
   it('loads and reveals the owner-scoped detail when the user opens a report', async () => {

@@ -1,70 +1,111 @@
 import React from 'react';
-import { AdvancedMarker, APIProvider, InfoWindow, Map, useMap } from '@vis.gl/react-google-maps';
+import { AdvancedMarker, APIProvider, ControlPosition, InfoWindow, Map, MapControl, useMap } from '@vis.gl/react-google-maps';
 import { useEmergencyStore } from '../stores/emergencyStore';
 import MarkerWithInfo from './MarkerWithInfo';
 import type { PublicMapReportDto } from '../types/publicReport';
+import PublicReportCard from '../features/reports/PublicReportCard';
+import type { MissingPerson } from '../types';
+import MapCasePicker from './MapCasePicker';
+import { isMapPoint, KOREA_BOUNDS, shouldListGroup, visibleCases } from './map-cases';
+import type { CaseGroup, MapViewport } from './map-cases';
 
-const KOREA_CENTER = { lat: 37.5665, lng: 126.9780 }; // 서울
+const INITIAL_BOUNDS = { ...KOREA_BOUNDS, padding: 6 };
 const GOOGLE_MAPS_API_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY || '';
 const MAP_ID = process.env.REACT_APP_MAP_ID || '';
 
-// 마커 애니메이션을 처리하는 내부 컴포넌트
 interface EmergencyMapProps {
+  exploration?: {
+    persons: MissingPerson[];
+    selectedId: string | null;
+    detailTarget?: HTMLDivElement | null;
+    onSelect: (id: string | null) => void;
+  };
   onOpenCommunity?: (personId: string) => void;
   onOpenCaseNews?: (personId: string) => void;
   publicReports?: PublicMapReportDto[];
   selectedPublicReportId?: string | null;
   onSelectPublicReport?: (reportId: string | null) => void;
-  onViewportChange?: (bounds: { west: number; south: number; east: number; north: number; zoom: number }) => void;
+  onViewportChange?: (bounds: MapViewport) => void;
   sourceTraceEnabled?: boolean;
 }
 
-function MapContent({ onOpenCommunity, onOpenCaseNews, publicReports = [], selectedPublicReportId, onSelectPublicReport, sourceTraceEnabled = false }: EmergencyMapProps) {
+function MapContent({ view, exploration, onOpenCommunity, onOpenCaseNews, publicReports = [], selectedPublicReportId, onSelectPublicReport, sourceTraceEnabled = false }: EmergencyMapProps & { view: MapViewport | null }) {
   const map = useMap();
   const getFilteredPersons = useEmergencyStore((state) => state.getFilteredPersons);
-  const selectedPersonId = useEmergencyStore((state) => state.selectedPersonId);
-  const hoveredPersonId = useEmergencyStore((state) => state.hoveredPersonId);
-  const setSelectedPersonId = useEmergencyStore((state) => state.setSelectedPersonId);
+  const legacySelected = useEmergencyStore((state) => state.selectedPersonId);
+  const legacyHovered = useEmergencyStore((state) => state.hoveredPersonId);
+  const legacySelect = useEmergencyStore((state) => state.setSelectedPersonId);
+  const selectedPersonId = exploration ? exploration.selectedId : legacySelected;
+  const hoveredPersonId = exploration ? exploration.selectedId : legacyHovered;
+  const setSelectedPersonId = exploration?.onSelect ?? legacySelect;
+  const filteredPersons = exploration?.persons ?? getFilteredPersons();
 
-  const filteredPersons = getFilteredPersons();
+  const [pickerKey, setPickerKey] = React.useState<string | null>(null);
+  const { singles, groups } = React.useMemo(() =>
+    visibleCases(filteredPersons, view, [selectedPersonId, hoveredPersonId]),
+    [filteredPersons, view, selectedPersonId, hoveredPersonId]);
+  const picker = groups.find(group => group.key === pickerKey);
 
-  // hoveredPersonId 변경 시 해당 마커로 부드럽게 이동하고 확대
+  const report = publicReports.find(item => item.id === selectedPublicReportId);
+  const focused = filteredPersons.find(person => person.id === (hoveredPersonId ?? selectedPersonId));
+  const point = report?.publicLocation ?? focused?.location;
+  const lat = point?.lat;
+  const lng = point?.lng;
+  const focusId = report?.id ?? focused?.id;
+
+  // Refetches and view-count updates must not undo a manual pan or zoom.
   React.useEffect(() => {
-    if (!map || !hoveredPersonId) return;
-
-    const hoveredPerson = filteredPersons.find(p => p.id === hoveredPersonId);
-    if (!hoveredPerson) return;
-
-    // 부드러운 애니메이션으로 마커 위치로 이동하며 확대
-    map.panTo(hoveredPerson.location);
-
-    // 현재 줌 레벨 확인
-    const currentZoom = map.getZoom() || 7;
-
-    // 줌 레벨이 13 미만이면 확대
-    if (currentZoom < 13) {
-      map.setZoom(13);
+    if (!map) return;
+    if (lat !== undefined && lng !== undefined && isMapPoint({lat, lng})) {
+      map.panTo({lat, lng});
+      if ((map.getZoom() ?? 7) < 13) map.setZoom(13);
     }
-  }, [hoveredPersonId, map, filteredPersons]);
+  }, [map, focusId, lat, lng]);
 
-  // hoveredPersonId가 null로 변경되면 원래 줌으로 복귀
-  React.useEffect(() => {
-    if (!map || hoveredPersonId !== null) return;
+  const reset = () => {
+    setPickerKey(null);
+    if (selectedPublicReportId) onSelectPublicReport?.(null);
+    else if (selectedPersonId) setSelectedPersonId(null);
+    map?.fitBounds(KOREA_BOUNDS, 6);
+  };
 
-    // 약간의 지연 후 원래 줌 레벨로 부드럽게 복귀
-    const timer = setTimeout(() => {
-      const currentZoom = map.getZoom() || 7;
-      if (currentZoom > 7) {
-        map.setZoom(Math.max(7, currentZoom - 3));
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [hoveredPersonId, map]);
+  const openGroup = (group: CaseGroup) => {
+    if (!map) return;
+    if (group.persons.length === 1) {
+      setSelectedPersonId(group.persons[0].id);
+      return;
+    }
+    const zoom = map.getZoom() ?? 7;
+    if (shouldListGroup(group, zoom)) {
+      setPickerKey(group.key);
+      return;
+    }
+    map.panTo(group.position);
+    map.setZoom(Math.min(17, Math.floor(zoom) + 2));
+  };
 
   return (
     <>
-      {filteredPersons.map((person) => {
+      <MapControl position={ControlPosition.LEFT_BOTTOM}>
+        <button type="button" onClick={reset}
+          className="m-2 min-h-[44px] rounded bg-white px-3 text-sm font-bold text-slate-900 shadow-md">
+          전국 보기
+        </button>
+      </MapControl>
+      {groups.map(group => {
+        const count = group.persons.length;
+        const action = count === 1 ? '선택' : shouldListGroup(group, view?.zoom ?? 7) ? '목록 열기' : '확대';
+        return <AdvancedMarker key={'group-' + group.key} position={group.position}
+          title={`가까운 사건 ${count}건 ${action}`} onClick={() => openGroup(group)} zIndex={2}>
+          <span className="flex h-11 min-w-[44px] items-center justify-center rounded-full border-2 border-white bg-blue-800 px-2 text-sm font-bold text-white shadow-md"
+            style={group.besideSelection ? {transform: 'translateX(42px)'} : undefined}>
+            {count.toLocaleString('ko-KR')}
+          </span>
+        </AdvancedMarker>;
+      })}
+      {picker && <MapCasePicker persons={picker.persons} onClose={() => setPickerKey(null)}
+        onSelect={id => { setPickerKey(null); setSelectedPersonId(id); }} />}
+      {singles.map((person) => {
         const isSelected = selectedPersonId === person.id;
         const isHovered = hoveredPersonId === person.id;
 
@@ -73,6 +114,7 @@ function MapContent({ onOpenCommunity, onOpenCaseNews, publicReports = [], selec
             key={person.id}
             person={person}
             isSelected={isSelected}
+            detailTarget={exploration?.detailTarget}
             isHighlighted={isHovered}
             onClick={() => setSelectedPersonId(person.id)}
             onClose={() => setSelectedPersonId(null)}
@@ -84,12 +126,12 @@ function MapContent({ onOpenCommunity, onOpenCaseNews, publicReports = [], selec
       })}
       {publicReports.map((report) => (
         <React.Fragment key={`public-report-${report.id}`}>
-          <AdvancedMarker position={report.publicLocation} onClick={() => onSelectPublicReport?.(report.id)} title={`${report.publicLocationText} 승인 공개 제보`}>
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-amber-600 text-xs font-black text-white shadow-lg">제</span>
+          <AdvancedMarker position={report.publicLocation} onClick={() => onSelectPublicReport?.(report.id)} title={`${report.publicPerson?.name || '이름 미입력'} · 사용자 제보 · ${report.publicLocationText}`}>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-amber-600 text-sm font-bold text-white ">제</span>
           </AdvancedMarker>
           {selectedPublicReportId === report.id && (
             <InfoWindow position={report.publicLocation} onCloseClick={() => onSelectPublicReport?.(null)}>
-              <div className="max-w-56 p-1 text-slate-800"><strong className="text-sm">승인 공개 제보</strong><p className="mt-1 text-xs leading-5">{report.publicDescription}</p><p className="mt-1 text-[10px] font-bold text-amber-800">{report.publicLocationText} · 약 {report.publicRadiusM}m</p><a href={report.href} className="mt-2 inline-block text-xs font-black text-[#1e3a5f]">사건 상세에서 확인</a></div>
+              <div className="w-72 max-w-full"><PublicReportCard report={report} compact /></div>
             </InfoWindow>
           )}
         </React.Fragment>
@@ -98,23 +140,8 @@ function MapContent({ onOpenCommunity, onOpenCaseNews, publicReports = [], selec
   );
 }
 
-export default function EmergencyMap({ onOpenCommunity, onOpenCaseNews, publicReports, selectedPublicReportId, onSelectPublicReport, onViewportChange, sourceTraceEnabled = false }: EmergencyMapProps) {
-  // 앱 포커스 시 데이터 새로고침
-  // React.useEffect(() => {
-  //   const handleVisibilityChange = () => {
-  //     if (document.visibilityState === 'visible') {
-  //       console.log('📱 앱이 다시 활성화됨 - 데이터 새로고침');
-  //       // WebSocket이 연결되어 있으면 자동으로 최신 데이터를 받아옴
-  //       window.location.reload();
-  //     }
-  //   };
-
-  //   document.addEventListener('visibilitychange', handleVisibilityChange);
-
-  //   return () => {
-  //     document.removeEventListener('visibilitychange', handleVisibilityChange);
-  //   };
-  // }, []);
+export default function EmergencyMap({ exploration, onOpenCommunity, onOpenCaseNews, publicReports, selectedPublicReportId, onSelectPublicReport, onViewportChange, sourceTraceEnabled = false }: EmergencyMapProps) {
+  const [view, setView] = React.useState<MapViewport | null>(null);
 
   if (!GOOGLE_MAPS_API_KEY) {
     return (
@@ -139,8 +166,7 @@ export default function EmergencyMap({ onOpenCommunity, onOpenCaseNews, publicRe
     <div className="h-full w-full relative">
       <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
         <Map
-          defaultCenter={KOREA_CENTER}
-          defaultZoom={7}
+          defaultBounds={INITIAL_BOUNDS}
           mapId={MAP_ID}
           gestureHandling="greedy"
           disableDefaultUI={false}
@@ -154,13 +180,15 @@ export default function EmergencyMap({ onOpenCommunity, onOpenCaseNews, publicRe
             const northEast = bounds?.getNorthEast?.();
             const southWest = bounds?.getSouthWest?.();
             if (!northEast || !southWest) return;
-            onViewportChange?.({
+            const next = {
               west: southWest.lng(), south: southWest.lat(), east: northEast.lng(), north: northEast.lat(),
               zoom: event.map?.getZoom?.() || 7,
-            });
+            };
+            setView(next);
+            onViewportChange?.(next);
           }}
         >
-        <MapContent onOpenCommunity={onOpenCommunity} onOpenCaseNews={onOpenCaseNews} publicReports={publicReports} selectedPublicReportId={selectedPublicReportId} onSelectPublicReport={onSelectPublicReport} sourceTraceEnabled={sourceTraceEnabled} />
+        <MapContent view={view} exploration={exploration} onOpenCommunity={onOpenCommunity} onOpenCaseNews={onOpenCaseNews} publicReports={publicReports} selectedPublicReportId={selectedPublicReportId} onSelectPublicReport={onSelectPublicReport} sourceTraceEnabled={sourceTraceEnabled} />
         </Map>
       </APIProvider>
 

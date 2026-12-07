@@ -52,10 +52,10 @@ export default function NewsList({
 
   if (error) {
     return (
-      <div className="rounded-xl border border-red-100 bg-red-50 px-5 py-8 text-center" role="alert">
+      <div className="rounded-none border border-red-100 bg-red-50 px-5 py-8 text-center" role="alert">
         <p className="text-sm font-bold text-red-700">{error}</p>
         {onRetry && (
-          <button type="button" onClick={onRetry} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-xs font-black text-red-700 ring-1 ring-red-200 hover:bg-red-100">
+          <button type="button" onClick={onRetry} className="mt-4 inline-flex items-center gap-2 rounded-sm bg-white px-3 py-2 text-sm font-bold text-red-700 ring-1 ring-red-200 hover:bg-red-100">
             <RefreshCw size={14} /> 다시 시도
           </button>
         )}
@@ -65,7 +65,7 @@ export default function NewsList({
 
   if (items.length === 0) {
     return (
-      <div className="rounded-xl border border-dashed border-slate-200 px-5 py-10 text-center text-slate-500">
+      <div className="rounded-none border border-dashed border-slate-200 px-5 py-10 text-center text-slate-500">
         <Newspaper className="mx-auto text-slate-300" size={32} />
         <p className="mt-3 text-sm font-bold">표시할 뉴스 검색 결과가 없습니다.</p>
       </div>
@@ -81,14 +81,14 @@ export default function NewsList({
           <li
             id={`news-${item.id}`}
             key={item.id}
-            className={`scroll-mt-24 py-4 first:pt-0 last:pb-0 ${highlighted ? 'rounded-xl bg-emerald-50 px-4 ring-2 ring-emerald-200' : ''}`}
+            className={`scroll-mt-24 py-4 first:pt-0 last:pb-0 ${highlighted ? 'rounded-none bg-emerald-50 px-4 ring-2 ring-emerald-200' : ''}`}
           >
-            <div className="flex flex-wrap items-center gap-2 text-[11px] font-bold text-slate-500">
-              <span className="rounded bg-[#03c75a]/10 px-2 py-1 text-[#008f3e]">NAVER 검색</span>
+            <div className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-500">
+              <span className="rounded bg-[#03c75a]/10 px-2 py-1 text-[#006d31]">NAVER 검색</span>
               <time dateTime={item.pubDate}>{formatPublishedAt(item.pubDate)}</time>
             </div>
-            <h3 className={`${compact ? 'mt-2 text-sm' : 'mt-3 text-base sm:text-lg'} font-black leading-6 text-slate-950`}>
-              <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#008f3e] hover:underline">
+            <h3 className={`${compact ? 'mt-2 text-sm' : 'mt-3 text-base sm:text-lg'} font-bold leading-6 text-slate-950`}>
+              <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="hover:text-[#006d31] hover:underline">
                 <NaverSearchText value={item.title} />
                 <ExternalLink className="ml-1 inline" size={13} aria-hidden="true" />
                 <span className="sr-only"> (새 창에서 원문 열기)</span>
@@ -97,10 +97,10 @@ export default function NewsList({
             {!compact && item.description && (
               <p className="mt-2 line-clamp-3 text-sm leading-6 text-slate-600"><NaverSearchText value={item.description} /></p>
             )}
-            <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-bold">
-              <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#008f3e] hover:underline">기사 원문</a>
+            <div className="mt-3 flex flex-wrap items-center gap-3 text-sm font-bold">
+              {!compact && <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="text-[#006d31] hover:underline">기사 원문</a>}
               {compact && onSelectItem && (
-                <button type="button" onClick={() => onSelectItem(item.id)} className="text-[#1e3a5f] hover:underline">뉴스 목록에서 보기</button>
+                <button type="button" onClick={() => onSelectItem(item.id)} className="text-[var(--portal-navy-800)] hover:underline">뉴스 목록에서 보기</button>
               )}
             </div>
           </li>

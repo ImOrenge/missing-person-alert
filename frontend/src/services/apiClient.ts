@@ -1,10 +1,4 @@
-/**
- * API 클라이언트 설정
- * Guest ID를 자동으로 헤더에 포함
- */
-
 import axios from 'axios';
-import { getOrCreateGuestId } from '../utils/guestId';
 import { getAuth } from 'firebase/auth';
 
 // API 베이스 URL
@@ -18,7 +12,7 @@ export const apiClient = axios.create({
   }
 });
 
-// 요청 인터셉터: Guest ID 및 인증 토큰 자동 추가
+// 요청 인터셉터: 인증 토큰 자동 추가
 apiClient.interceptors.request.use(
   async (config) => {
     try {
@@ -29,10 +23,6 @@ apiClient.interceptors.request.use(
         // 인증된 사용자: Firebase ID 토큰 추가
         const token = await currentUser.getIdToken();
         config.headers.Authorization = `Bearer ${token}`;
-      } else {
-        // 비로그인 사용자: Guest ID 추가
-        const guestId = getOrCreateGuestId();
-        config.headers['x-guest-id'] = guestId;
       }
 
       return config;
@@ -55,9 +45,7 @@ apiClient.interceptors.response.use(
     if (error.response) {
       // 서버 응답이 있는 경우
       console.error('❌ API 응답 오류:', {
-        status: error.response.status,
-        data: error.response.data,
-        url: error.config?.url
+        status: error.response.status
       });
 
       // 401 Unauthorized: 토큰 만료 또는 인증 실패

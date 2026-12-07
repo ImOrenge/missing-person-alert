@@ -6,15 +6,14 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     match /community/{userId}/{allPaths=**} {
-      allow read: if true;
-      allow write: if request.auth != null && request.auth.uid == userId
-        && request.resource.size < 5 * 1024 * 1024
-        && request.resource.contentType.matches('image/.*');
+      // 공개 소통은 텍스트 전용이다. 기존 객체도 클라이언트에서 직접 읽지 않는다.
+      allow read, write: if false;
     }
 
     match /report-private/{userId}/drafts/{draftId}/{mediaId} {
       allow read: if false;
       allow write: if request.auth != null && request.auth.uid == userId
+        && (!draftId.matches('supp_[a-f0-9]{32}') || resource == null)
         && request.resource.size <= 10 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|png|webp)');
     }
@@ -28,9 +27,18 @@ service firebase.storage {
     }
 
     match /report-public/{reportId}/{allPaths=**} {
-      allow read: if firestore.exists(/databases/(default)/documents/publicReports/$(reportId))
-        && firestore.get(/databases/(default)/documents/publicReports/$(reportId)).data.visibility == 'public'
-        && firestore.get(/databases/(default)/documents/publicReports/$(reportId)).data.status in ['approved', 'forwarded', 'confirmed'];
+      function activeCase(id) {
+        let item = firestore.get(/databases/(default)/documents/missingPersons/$(id)).data;
+        return item.source == 'api' && item.status == 'active' && item.seoVisible == true
+          && item.get('visibility', {}).get('public', true) != false
+          && item.get('visibility', {}).get('searchable', true) != false;
+      }
+      function readable() {
+        let report = firestore.get(/databases/(default)/documents/publicReports/$(reportId)).data;
+        return report.visibility == 'public' && report.status in ['approved', 'forwarded', 'confirmed']
+          && (report.get('caseId', null) in [null, ''] || activeCase(report.caseId));
+      }
+      allow read: if firestore.exists(/databases/(default)/documents/publicReports/$(reportId)) && readable();
       allow write: if false;
     }
 

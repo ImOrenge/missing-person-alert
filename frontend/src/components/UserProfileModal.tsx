@@ -1,3 +1,5 @@
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import '../styles/components/profile-details.css';
 import React, { useState, useEffect } from 'react';
 import { X, User, Mail, Phone, Calendar, Shield, AlertCircle, CheckCircle, Edit2, Save, Bell, BellOff } from 'lucide-react';
 import { getAuth, updateProfile, type User as FirebaseUser } from 'firebase/auth';
@@ -187,6 +189,8 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
     setIsDeleting(false);
   };
 
+  const profileDialogRef = useDialogFocus(isOpen && Boolean(user) && !isPage && !showPhoneAuth && !showDeleteConfirm, onClose);
+  const deleteDialogRef = useDialogFocus(isOpen && showDeleteConfirm, () => { if (!isDeleting) { setShowDeleteConfirm(false); setDeleteConfirmText(''); } });
   if (!isOpen || !user) return null;
 
   const getProviderName = (providerId: string) => {
@@ -212,53 +216,24 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
 
   return (
     <>
-      <div
-        style={{
-          position: isPage ? 'static' : 'fixed',
-          top: isPage ? undefined : 0,
-          left: isPage ? undefined : 0,
-          right: isPage ? undefined : 0,
-          bottom: isPage ? undefined : 0,
-          backgroundColor: isPage ? 'transparent' : 'rgba(0, 0, 0, 0.7)',
-          display: showPhoneAuth ? 'none' : isPage ? 'block' : 'flex',
-          alignItems: isPage ? undefined : 'center',
-          justifyContent: isPage ? undefined : 'center',
-          zIndex: isPage ? undefined : 2000,
-          padding: isPage ? 0 : '20px'
-        }}
+      <div className="c-profile-overlay" data-layout={isPage ? 'page' : 'dialog'} hidden={showPhoneAuth}
         onClick={isPage ? undefined : onClose}
       >
         <div
-          style={{
-            backgroundColor: 'white',
-            borderRadius: isPage ? '16px' : '12px',
-            padding: isPage ? '24px' : '30px',
-            maxWidth: isPage ? 'none' : '600px',
-            width: '100%',
-            maxHeight: isPage ? undefined : '90vh',
-            overflowY: isPage ? undefined : 'auto',
-            boxShadow: isPage ? '0 1px 3px rgba(15,23,42,0.08)' : '0 10px 40px rgba(0,0,0,0.3)',
-            border: isPage ? '1px solid #e2e8f0' : undefined
-          }}
+          className="c-profile-details" data-layout={isPage ? 'page' : 'dialog'} ref={profileDialogRef} role={isPage ? undefined : 'dialog'} aria-modal={isPage ? undefined : true} aria-label={isPage ? undefined : '내 프로필'} tabIndex={isPage ? undefined : -1}
           onClick={(e) => e.stopPropagation()}
         >
           {/* 헤더 */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+          <div className="c-profile-surface-02a4f40e" hidden={isPage}>
+            <div className="c-profile-surface-b264e9d1" >
               <User size={28} color="#3498db" />
-              <h2 style={{ margin: 0, fontSize: '24px', color: '#2c3e50' }}>
+              <h2 className="c-profile-surface-45d46fd0" >
                 내 프로필
               </h2>
             </div>
             <button
               onClick={onClose}
-              style={{
-                background: 'none',
-                border: 'none',
-                fontSize: '28px',
-                cursor: 'pointer',
-                color: '#95a5a6'
-              }}
+              className="c-profile-surface-2e6974c0"
             >
               <X size={24} />
             </button>
@@ -266,40 +241,19 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
 
           {/* 인증 필요 알림 */}
           {needsVerification && (
-            <div style={{
-              padding: '16px',
-              backgroundColor: '#fff3cd',
-              border: '1px solid #ffc107',
-              borderRadius: '8px',
-              marginBottom: '20px',
-              display: 'flex',
-              alignItems: 'start',
-              gap: '12px'
-            }}>
-              <AlertCircle size={24} color="#856404" style={{ flexShrink: 0, marginTop: '2px' }} />
-              <div style={{ flex: 1 }}>
-                <h4 style={{ margin: '0 0 8px 0', color: '#856404', fontSize: '16px', fontWeight: 'bold' }}>
+            <div className="c-profile-surface-e68c9d60" >
+              <AlertCircle size={24} color="#856404" className="c-profile-surface-8a72d7cd"  />
+              <div className="c-profile-surface-634a28be" >
+                <h4 className="c-profile-surface-47fe3547" >
                   전화번호 인증이 필요합니다
                 </h4>
-                <p style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#856404', lineHeight: '1.5' }}>
+                <p className="c-profile-surface-eacac762" >
                   실종자 제보 기능을 사용하려면 전화번호 인증이 필요합니다.
                   허위 신고 방지 및 제보자 확인을 위해 필수적으로 진행됩니다.
                 </p>
                 <button
                   onClick={() => setShowPhoneAuth(true)}
-                  style={{
-                    padding: '10px 20px',
-                    backgroundColor: '#ffc107',
-                    color: '#856404',
-                    border: 'none',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                    fontSize: '14px',
-                    fontWeight: 'bold',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
+                  className="c-profile-surface-e0aaf748"
                 >
                   <Phone size={16} />
                   지금 인증하기
@@ -309,14 +263,14 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
           )}
 
           {/* 프로필 정보 */}
-          <div style={{ marginBottom: '24px' }}>
-            <h3 style={{ margin: '0 0 16px 0', fontSize: '16px', color: '#7f8c8d', fontWeight: '600', textTransform: 'uppercase' }}>
+          <div className="c-profile-surface-eb473949" >
+            <h3 className="c-profile-surface-fef55646" >
               기본 정보
             </h3>
 
             {/* 이름 */}
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#7f8c8d', fontWeight: '500' }}>
+            <div className="c-profile-surface-62149a6c" >
+              <label className="c-profile-surface-dacabf62" >
                 이름
               </label>
               {isEditing ? (
@@ -325,56 +279,25 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   placeholder="이름을 입력하세요"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '1px solid #ddd',
-                    borderRadius: '6px',
-                    fontSize: '14px'
-                  }}
+                  className="c-profile-surface-309d4075"
                 />
               ) : (
-                <div style={{
-                  padding: '12px',
-                  backgroundColor: '#f8f9fa',
-                  borderRadius: '6px',
-                  fontSize: '14px',
-                  color: '#2c3e50'
-                }}>
+                <div className="c-profile-surface-afd5e6c0" >
                   {user.displayName || '이름 없음'}
                 </div>
               )}
             </div>
 
             {/* 이메일 */}
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#7f8c8d', fontWeight: '500' }}>
-                <Mail size={14} style={{ display: 'inline', marginRight: '6px' }} />
+            <div className="c-profile-surface-62149a6c" >
+              <label className="c-profile-surface-dacabf62" >
+                <Mail size={14} className="c-profile-surface-f76629be"  />
                 이메일
               </label>
-              <div style={{
-                padding: '12px',
-                backgroundColor: '#f8f9fa',
-                borderRadius: '6px',
-                fontSize: '14px',
-                color: '#2c3e50',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
-              }}>
+              <div className="c-profile-surface-c88ccc1e" >
                 <span>{user.email || 'N/A'}</span>
                 {user.emailVerified && (
-                  <span style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    fontSize: '12px',
-                    color: '#27ae60',
-                    backgroundColor: '#e8f5e9',
-                    padding: '4px 10px',
-                    borderRadius: '12px',
-                    fontWeight: 'bold'
-                  }}>
+                  <span className="c-profile-surface-17463765" >
                     <CheckCircle size={12} />
                     인증됨
                   </span>
@@ -383,50 +306,22 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
             </div>
 
             {/* 전화번호 */}
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#7f8c8d', fontWeight: '500' }}>
-                <Phone size={14} style={{ display: 'inline', marginRight: '6px' }} />
+            <div className="c-profile-surface-62149a6c" >
+              <label className="c-profile-surface-dacabf62" >
+                <Phone size={14} className="c-profile-surface-f76629be"  />
                 전화번호
               </label>
-              <div style={{
-                padding: '12px',
-                backgroundColor: user.phoneNumber ? '#f8f9fa' : '#fff5f5',
-                borderRadius: '6px',
-                fontSize: '14px',
-                color: '#2c3e50',
-                display: 'flex',
-                justifyContent: 'space-between',
-                alignItems: 'center'
-              }}>
+              <div className="c-profile-surface-8745ddeb" style={{backgroundColor: user.phoneNumber ? '#f8f9fa' : '#fff5f5'}}>
                 <span>{user.phoneNumber || '인증되지 않음'}</span>
                 {user.phoneNumber ? (
-                  <span style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '4px',
-                    fontSize: '12px',
-                    color: '#27ae60',
-                    backgroundColor: '#e8f5e9',
-                    padding: '4px 10px',
-                    borderRadius: '12px',
-                    fontWeight: 'bold'
-                  }}>
+                  <span className="c-profile-surface-17463765" >
                     <CheckCircle size={12} />
                     인증됨
                   </span>
                 ) : (
                   <button
                     onClick={() => setShowPhoneAuth(true)}
-                    style={{
-                      fontSize: '12px',
-                      padding: '6px 12px',
-                      backgroundColor: '#3498db',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      fontWeight: 'bold'
-                    }}
+                    className="c-profile-surface-9a111b42"
                   >
                     인증하기
                   </button>
@@ -436,37 +331,20 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
 
             {/* 푸시 알림 설정 */}
             <div
-              style={{
-                marginBottom: '20px',
-                padding: '16px',
-                backgroundColor: '#f9fafb',
-                borderRadius: '10px',
-                border: '1px solid #e5e7eb'
-              }}
+              className="c-profile-surface-07b50f5f"
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', marginBottom: '12px' }}>
-                <div style={{ flex: 1 }}>
-                  <h4 style={{ margin: 0, fontSize: '15px', color: '#1f2937', fontWeight: 600 }}>푸시 알림</h4>
-                  <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: '#6b7280', lineHeight: '1.6' }}>
+              <div className="c-profile-surface-82e4c011" >
+                <div className="c-profile-surface-634a28be" >
+                  <h4 className="c-profile-surface-5f688653" >푸시 알림</h4>
+                  <p className="c-profile-surface-1250e5d1" >
                     {pushStatusMessage}
                   </p>
-                  <p style={{ margin: '10px 0 0 0', fontSize: '12px', color: '#6b7280' }}>
+                  <p className="c-profile-surface-ab0f29bd" >
                     브라우저 상태: {pushPermission === 'granted' ? '허용됨' : pushPermission === 'denied' ? '차단됨' : '권한 요청 전'}
                   </p>
                 </div>
                 <span
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '6px 10px',
-                    borderRadius: '999px',
-                    backgroundColor: pushStatusConfig.background,
-                    color: pushStatusConfig.color,
-                    fontSize: '12px',
-                    fontWeight: 600,
-                    whiteSpace: 'nowrap'
-                  }}
+                  className="c-profile-surface-88d4a42f" style={{backgroundColor: pushStatusConfig.background, color: pushStatusConfig.color}}
                 >
                   {pushStatusConfig.icon}
                   {pushStatusConfig.label}
@@ -474,29 +352,17 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
               </div>
 
               {pushStatus === 'prompt' && (
-                <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: '#2563eb' }}>
+                <p className="c-profile-surface-2ea04e18" >
                   알림을 켜면 브라우저 권한 창이 나타납니다. &quot;허용&quot;을 선택해주세요.
                 </p>
               )}
 
-              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+              <div className="c-profile-surface-f4975994" >
                 <button
                   type="button"
                   onClick={handleEnablePushNotifications}
                   disabled={isPushProcessing || pushStatus === 'enabled' || pushStatus === 'unsupported'}
-                  style={{
-                    padding: '9px 16px',
-                    borderRadius: '8px',
-                    border: 'none',
-                    backgroundColor: isPushProcessing || pushStatus === 'enabled' || pushStatus === 'unsupported' ? '#fca5a5' : '#dc2626',
-                    color: '#fff',
-                    fontSize: '14px',
-                    fontWeight: 'bold',
-                    cursor: isPushProcessing || pushStatus === 'enabled' || pushStatus === 'unsupported' ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
+                  className="c-profile-surface-950f7003" style={{backgroundColor: isPushProcessing || pushStatus === 'enabled' || pushStatus === 'unsupported' ? '#fca5a5' : '#dc2626', cursor: isPushProcessing || pushStatus === 'enabled' || pushStatus === 'unsupported' ? 'not-allowed' : 'pointer'}}
                 >
                   <Bell size={16} />
                   {isPushProcessing ? '처리 중...' : '알림 켜기'}
@@ -505,19 +371,7 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
                   type="button"
                   onClick={handleDisablePushNotifications}
                   disabled={isPushProcessing || pushStatus === 'off' || pushStatus === 'blocked' || pushStatus === 'unsupported'}
-                  style={{
-                    padding: '9px 16px',
-                    borderRadius: '8px',
-                    border: '1px solid #d1d5db',
-                    backgroundColor: '#fff',
-                    color: isPushProcessing || pushStatus === 'off' || pushStatus === 'blocked' || pushStatus === 'unsupported' ? '#9ca3af' : '#4b5563',
-                    fontSize: '14px',
-                    fontWeight: 'bold',
-                    cursor: isPushProcessing || pushStatus === 'off' || pushStatus === 'blocked' || pushStatus === 'unsupported' ? 'not-allowed' : 'pointer',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '8px'
-                  }}
+                  className="c-profile-surface-1e43d64c" style={{color: isPushProcessing || pushStatus === 'off' || pushStatus === 'blocked' || pushStatus === 'unsupported' ? '#9ca3af' : '#4b5563', cursor: isPushProcessing || pushStatus === 'off' || pushStatus === 'blocked' || pushStatus === 'unsupported' ? 'not-allowed' : 'pointer'}}
                 >
                   <BellOff size={16} />
                   알림 끄기
@@ -526,19 +380,10 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
 
               {pushStatus === 'blocked' && (
                 <div
-                  style={{
-                    marginTop: '14px',
-                    padding: '12px',
-                    borderRadius: '8px',
-                    backgroundColor: '#fef2f2',
-                    border: '1px solid #fecaca',
-                    color: '#991b1b',
-                    fontSize: '12px',
-                    lineHeight: '1.6'
-                  }}
+                  className="c-profile-surface-e19ae823"
                 >
-                  <p style={{ margin: '0 0 6px 0', fontWeight: 600 }}>브라우저에서 알림이 차단되었습니다.</p>
-                  <p style={{ margin: '0 0 8px 0' }}>
+                  <p className="c-profile-surface-78f3ea1d" >브라우저에서 알림이 차단되었습니다.</p>
+                  <p className="c-profile-surface-6e1a2b9f" >
                     주소창 왼쪽의 자물쇠(사이트 정보)를 클릭해 &quot;알림&quot;을 &quot;허용&quot;으로 변경한 뒤 페이지를 새로고침하고 다시 시도해주세요.
                   </p>
                   <button
@@ -547,16 +392,7 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
                       const helpUrl = 'https://support.google.com/chrome/answer/3220216?hl=ko';
                       window.open(helpUrl, '_blank', 'noopener');
                     }}
-                    style={{
-                      padding: '8px 12px',
-                      borderRadius: '6px',
-                      border: 'none',
-                      backgroundColor: '#991b1b',
-                      color: '#fff',
-                      fontSize: '12px',
-                      fontWeight: 600,
-                      cursor: 'pointer'
-                    }}
+                    className="c-profile-surface-89154ee7"
                   >
                     브라우저 도움말 보기
                   </button>
@@ -564,31 +400,25 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
               )}
 
               {pushStatus === 'unsupported' && (
-                <p style={{ margin: '12px 0 0 0', fontSize: '12px', color: '#6b7280' }}>
+                <p className="c-profile-surface-3f480ecf" >
                   모바일 앱 또는 Chrome, Edge, Samsung Internet과 같은 최신 브라우저에서 접속하면 실시간 알림을 받을 수 있습니다.
                 </p>
               )}
 
               {pushOptedOut && pushStatus !== 'blocked' && pushStatus !== 'unsupported' && (
-                <p style={{ margin: '12px 0 0 0', fontSize: '12px', color: '#6b7280' }}>
+                <p className="c-profile-surface-3f480ecf" >
                   알림을 끈 상태입니다. 다시 켜면 새로운 실종자 속보를 실시간으로 받아볼 수 있습니다.
                 </p>
               )}
             </div>
 
             {/* 가입일 */}
-            <div style={{ marginBottom: '20px' }}>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#7f8c8d', fontWeight: '500' }}>
-                <Calendar size={14} style={{ display: 'inline', marginRight: '6px' }} />
+            <div className="c-profile-surface-62149a6c" >
+              <label className="c-profile-surface-dacabf62" >
+                <Calendar size={14} className="c-profile-surface-f76629be"  />
                 가입일
               </label>
-              <div style={{
-                padding: '12px',
-                backgroundColor: '#f8f9fa',
-                borderRadius: '6px',
-                fontSize: '14px',
-                color: '#2c3e50'
-              }}>
+              <div className="c-profile-surface-afd5e6c0" >
                 {user.metadata?.creationTime
                   ? new Date(user.metadata.creationTime).toLocaleString('ko-KR')
                   : 'N/A'}
@@ -597,24 +427,18 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
 
             {/* 로그인 방법 */}
             <div>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '13px', color: '#7f8c8d', fontWeight: '500' }}>
-                <Shield size={14} style={{ display: 'inline', marginRight: '6px' }} />
+              <label className="c-profile-surface-dacabf62" >
+                <Shield size={14} className="c-profile-surface-f76629be"  />
                 로그인 방법
               </label>
-              <div style={{
-                padding: '12px',
-                backgroundColor: '#f8f9fa',
-                borderRadius: '6px',
-                fontSize: '14px',
-                color: '#2c3e50'
-              }}>
+              <div className="c-profile-surface-afd5e6c0" >
                 {providers.length > 0 ? providers.join(', ') : 'N/A'}
               </div>
             </div>
           </div>
 
           {/* 버튼 */}
-          <div style={{ display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+          <div className="c-profile-surface-0a5454af" >
             {isEditing ? (
               <>
                 <button
@@ -622,36 +446,14 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
                     setIsEditing(false);
                     setDisplayName(user.displayName || '');
                   }}
-                  style={{
-                    padding: '10px 20px',
-                    backgroundColor: '#ecf0f1',
-                    color: '#7f8c8d',
-                    border: 'none',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                    fontSize: '14px',
-                    fontWeight: '500'
-                  }}
+                  className="c-profile-surface-de9e6f94"
                 >
                   취소
                 </button>
                 <button
                   onClick={handleSaveProfile}
                   disabled={isSaving}
-                  style={{
-                    padding: '10px 20px',
-                    backgroundColor: '#3498db',
-                    color: 'white',
-                    border: 'none',
-                    borderRadius: '6px',
-                    cursor: isSaving ? 'not-allowed' : 'pointer',
-                    fontSize: '14px',
-                    fontWeight: '500',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    opacity: isSaving ? 0.6 : 1
-                  }}
+                  className="c-profile-surface-3a36ec81" style={{cursor: isSaving ? 'not-allowed' : 'pointer', opacity: isSaving ? 0.6 : 1}}
                 >
                   <Save size={16} />
                   {isSaving ? '저장 중...' : '저장'}
@@ -660,19 +462,7 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
             ) : (
               <button
                 onClick={() => setIsEditing(true)}
-                style={{
-                  padding: '10px 20px',
-                  backgroundColor: '#3498db',
-                  color: 'white',
-                  border: 'none',
-                  borderRadius: '6px',
-                  cursor: 'pointer',
-                  fontSize: '14px',
-                  fontWeight: '500',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '8px'
-                }}
+                className="c-profile-surface-c1510fe3"
               >
                 <Edit2 size={16} />
                 프로필 수정
@@ -681,18 +471,12 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
           </div>
 
           <div
-            style={{
-              marginTop: '26px',
-              padding: '18px',
-              borderRadius: '10px',
-              border: '1px solid #fee2e2',
-              backgroundColor: '#fef2f2'
-            }}
+            className="c-profile-surface-1d5b9c5a"
           >
-            <h3 style={{ margin: '0 0 10px 0', fontSize: '16px', color: '#b91c1c', fontWeight: 'bold' }}>
+            <h3 className="c-profile-surface-fb61fe7b" >
               계정 삭제
             </h3>
-            <p style={{ margin: '0 0 14px 0', fontSize: '13px', color: '#991b1b', lineHeight: '1.6' }}>
+            <p className="c-profile-surface-586cc715" >
               계정을 삭제하면 모든 프로필 정보와 제보 기록이 즉시 삭제되며 복구할 수 없습니다. 더 이상 서비스 이용이 필요하지 않을 때만 진행해주세요.
             </p>
             <button
@@ -701,16 +485,7 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
                 setDeleteConfirmText('');
                 setShowDeleteConfirm(true);
               }}
-              style={{
-                padding: '10px 18px',
-                backgroundColor: '#dc2626',
-                color: '#fff',
-                border: 'none',
-                borderRadius: '8px',
-                fontSize: '14px',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
+              className="c-profile-surface-3d245912"
             >
               계정 영구 삭제
             </button>
@@ -728,19 +503,7 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
 
       {showDeleteConfirm && (
         <div
-          style={{
-            position: 'fixed',
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            backgroundColor: 'rgba(0, 0, 0, 0.65)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 2200,
-            padding: '20px'
-          }}
+          className="c-profile-surface-82fb354a"
           onClick={() => {
             if (!isDeleting) {
               setShowDeleteConfirm(false);
@@ -749,21 +512,14 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
           }}
         >
           <div
-            style={{
-              backgroundColor: '#ffffff',
-              borderRadius: '12px',
-              padding: '28px',
-              maxWidth: '420px',
-              width: '100%',
-              boxShadow: '0 15px 40px rgba(220, 38, 38, 0.25)'
-            }}
+            className="c-dialog c-profile-surface-1146c3e4" ref={deleteDialogRef} role="dialog" aria-modal="true" aria-label="계정 삭제 확인" tabIndex={-1}
             onClick={(e) => e.stopPropagation()}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '16px' }}>
+            <div className="c-profile-surface-2caffcaa" >
               <AlertCircle size={28} color="#dc2626" />
-              <h4 style={{ margin: 0, fontSize: '18px', color: '#b91c1c', fontWeight: 'bold' }}>정말로 계정을 삭제하시겠습니까?</h4>
+              <h4 className="c-profile-surface-947a08a2" >정말로 계정을 삭제하시겠습니까?</h4>
             </div>
-            <p style={{ margin: '0 0 18px 0', fontSize: '14px', color: '#7f1d1d', lineHeight: '1.6' }}>
+            <p className="c-profile-surface-b18146ad" >
               이 작업은 취소할 수 없으며, 모든 개인정보와 제보 기록이 즉시 삭제됩니다. 계속하려면 아래 입력란에 <strong>삭제</strong>라고 입력해주세요.
             </p>
             <input
@@ -772,16 +528,9 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
               onChange={(e) => setDeleteConfirmText(e.target.value)}
               placeholder="삭제"
               disabled={isDeleting}
-              style={{
-                width: '100%',
-                padding: '10px 12px',
-                borderRadius: '8px',
-                border: '1px solid #f87171',
-                marginBottom: '20px',
-                fontSize: '14px'
-              }}
+              className="c-profile-surface-8c5644ac"
             />
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px' }}>
+            <div className="c-profile-surface-7a1eb43d" >
               <button
                 type="button"
                 onClick={() => {
@@ -791,15 +540,7 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
                   }
                 }}
                 disabled={isDeleting}
-                style={{
-                  padding: '10px 16px',
-                  borderRadius: '8px',
-                  border: '1px solid #d1d5db',
-                  backgroundColor: '#fff',
-                  color: '#4b5563',
-                  cursor: isDeleting ? 'not-allowed' : 'pointer',
-                  opacity: isDeleting ? 0.6 : 1
-                }}
+                className="c-profile-surface-a77286e8" style={{cursor: isDeleting ? 'not-allowed' : 'pointer', opacity: isDeleting ? 0.6 : 1}}
               >
                 취소
               </button>
@@ -807,16 +548,7 @@ export default function UserProfileModal({ isOpen, onClose, isPage = false }: Pr
                 type="button"
                 onClick={handleDeleteAccount}
                 disabled={deleteConfirmText !== '삭제' || isDeleting}
-                style={{
-                  padding: '10px 18px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: deleteConfirmText === '삭제' && !isDeleting ? '#dc2626' : '#fca5a5',
-                  color: '#ffffff',
-                  fontWeight: 'bold',
-                  cursor: deleteConfirmText === '삭제' && !isDeleting ? 'pointer' : 'not-allowed',
-                  minWidth: '120px'
-                }}
+                className="c-profile-surface-5acb8fac" style={{backgroundColor: deleteConfirmText === '삭제' && !isDeleting ? '#dc2626' : '#fca5a5', cursor: deleteConfirmText === '삭제' && !isDeleting ? 'pointer' : 'not-allowed'}}
               >
                 {isDeleting ? '삭제 중…' : '영구 삭제'}
               </button>

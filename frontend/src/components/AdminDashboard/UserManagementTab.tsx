@@ -1,3 +1,4 @@
+import '../../styles/components/admin-surfaces.css';
 import React, { useState, useEffect } from 'react';
 import { Users, Mail, Phone, Calendar, Shield, Search, RefreshCw, Ban, CheckCircle } from 'lucide-react';
 import { getAuth } from 'firebase/auth';
@@ -120,56 +121,32 @@ export default function UserManagementTab() {
   return (
     <div>
       {/* 통계 카드 */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '15px', marginBottom: '20px' }}>
-        <StatCard label="전체 사용자" value={stats.total} color="#3498db" />
-        <StatCard label="활성 사용자" value={stats.active} color="#27ae60" />
-        <StatCard label="비활성" value={stats.disabled} color="#e74c3c" />
+      <div className="c-admin-surface-9d50294b" >
+        <StatCard label="전체 사용자" value={stats.total} color="var(--portal-navy-800)" />
+        <StatCard label="활성 사용자" value={stats.active} color="#226344" />
+        <StatCard label="비활성" value={stats.disabled} color="#b42318" />
         <StatCard label="제보자" value={stats.withReports} color="#9b59b6" />
       </div>
 
       {/* 검색 및 새로고침 */}
-      <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
-        <div style={{ flex: 1, position: 'relative' }}>
+      <div className="c-admin-surface-49070029" >
+        <div className="c-admin-surface-97272214" >
           <Search
             size={18}
-            style={{
-              position: 'absolute',
-              left: '12px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: '#7f8c8d'
-            }}
+            className="c-admin-surface-02e6a17f"
           />
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="이메일, 전화번호, 이름, UID로 검색..."
-            style={{
-              width: '100%',
-              padding: '10px 12px 10px 40px',
-              border: '1px solid #ddd',
-              borderRadius: '6px',
-              fontSize: '14px'
-            }}
+            className="c-admin-surface-1fa5aac2"
           />
         </div>
         <button
           onClick={loadUsers}
           disabled={loading}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 20px',
-            backgroundColor: '#3498db',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-            cursor: loading ? 'not-allowed' : 'pointer',
-            fontSize: '14px',
-            opacity: loading ? 0.6 : 1
-          }}
+          className="c-admin-surface-237daddc" style={{cursor: loading ? 'not-allowed' : 'pointer', opacity: loading ? 0.6 : 1}}
         >
           <RefreshCw size={16} className={loading ? 'animate-spin' : ''} />
           <span>새로고침</span>
@@ -178,28 +155,28 @@ export default function UserManagementTab() {
 
       {/* 유저 목록 */}
       {loading ? (
-        <div style={{ textAlign: 'center', padding: '60px', color: '#95a5a6' }}>
-          <RefreshCw size={32} className="animate-spin" style={{ margin: '0 auto 10px' }} />
+        <div className="c-admin-surface-bcb11c34" >
+          <RefreshCw size={32} className="animate-spin c-admin-surface-b2e77590"  />
           <p>로딩 중...</p>
         </div>
       ) : filteredUsers.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: '60px', color: '#95a5a6' }}>
-          <Users size={48} style={{ margin: '0 auto 10px', opacity: 0.3 }} />
-          <p style={{ fontSize: '16px' }}>
+        <div className="c-admin-surface-bcb11c34" >
+          <Users size={48} className="c-admin-surface-ae8e4abf"  />
+          <p className="c-admin-surface-7da4e821" >
             {searchQuery ? '검색 결과가 없습니다' : '등록된 사용자가 없습니다'}
           </p>
         </div>
       ) : (
-        <div style={{ backgroundColor: 'white', borderRadius: '8px', overflow: 'hidden', border: '1px solid #e0e0e0' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+        <div className="c-admin-surface-71ddf760" >
+          <table className="c-admin-surface-b468078e" >
             <thead>
-              <tr style={{ backgroundColor: '#f8f9fa', borderBottom: '2px solid #e0e0e0' }}>
-                <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', color: '#7f8c8d', fontWeight: 'bold' }}>사용자</th>
-                <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', color: '#7f8c8d', fontWeight: 'bold' }}>연락처</th>
-                <th style={{ padding: '12px', textAlign: 'left', fontSize: '13px', color: '#7f8c8d', fontWeight: 'bold' }}>가입일</th>
-                <th style={{ padding: '12px', textAlign: 'center', fontSize: '13px', color: '#7f8c8d', fontWeight: 'bold' }}>제보수</th>
-                <th style={{ padding: '12px', textAlign: 'center', fontSize: '13px', color: '#7f8c8d', fontWeight: 'bold' }}>상태</th>
-                <th style={{ padding: '12px', textAlign: 'center', fontSize: '13px', color: '#7f8c8d', fontWeight: 'bold' }}>관리</th>
+              <tr className="c-admin-surface-a23b95c7" >
+                <th className="c-admin-surface-ec8924c8" >사용자</th>
+                <th className="c-admin-surface-ec8924c8" >연락처</th>
+                <th className="c-admin-surface-ec8924c8" >가입일</th>
+                <th className="c-admin-surface-a75b91b7" >제보수</th>
+                <th className="c-admin-surface-a75b91b7" >상태</th>
+                <th className="c-admin-surface-a75b91b7" >관리</th>
               </tr>
             </thead>
             <tbody>
@@ -211,107 +188,70 @@ export default function UserManagementTab() {
                     backgroundColor: user.disabled ? '#fff5f5' : 'white'
                   }}
                 >
-                  <td style={{ padding: '16px' }}>
+                  <td className="c-admin-surface-c741527e" >
                     <div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+                      <div className="c-admin-surface-e23d3b45" >
                         {user.isAdmin && <Shield size={14} color="#fbbf24" />}
-                        <span style={{ fontSize: '14px', fontWeight: '500', color: '#2c3e50' }}>
+                        <span className="c-admin-surface-c13476c8" >
                           {user.displayName || '이름 없음'}
                         </span>
                       </div>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Mail size={12} color="#7f8c8d" />
-                        <span style={{ fontSize: '12px', color: '#7f8c8d' }}>
+                      <div className="c-admin-surface-a95f0262" >
+                        <Mail size={12} color="var(--portal-slate-500)" />
+                        <span className="c-admin-surface-7518515b" >
                           {user.email || 'N/A'}
                         </span>
                       </div>
-                      <div style={{ fontSize: '10px', color: '#95a5a6', fontFamily: 'monospace', marginTop: '4px' }}>
+                      <div className="c-admin-surface-5c3ac05b" >
                         {user.uid}
                       </div>
                     </div>
                   </td>
-                  <td style={{ padding: '16px' }}>
+                  <td className="c-admin-surface-c741527e" >
                     {user.phoneNumber ? (
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                        <Phone size={14} color="#7f8c8d" />
-                        <span style={{ fontSize: '13px', color: '#555' }}>{user.phoneNumber}</span>
+                      <div className="c-admin-surface-a95f0262" >
+                        <Phone size={14} color="var(--portal-slate-500)" />
+                        <span className="c-admin-surface-7518515b" >{user.phoneNumber}</span>
                       </div>
                     ) : (
-                      <span style={{ fontSize: '13px', color: '#bbb' }}>N/A</span>
+                      <span className="c-admin-surface-ccab395a" >N/A</span>
                     )}
                   </td>
-                  <td style={{ padding: '16px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-                      <Calendar size={14} color="#7f8c8d" />
-                      <span style={{ fontSize: '13px', color: '#555' }}>
+                  <td className="c-admin-surface-c741527e" >
+                    <div className="c-admin-surface-a95f0262" >
+                      <Calendar size={14} color="var(--portal-slate-500)" />
+                      <span className="c-admin-surface-7518515b" >
                         {new Date(user.createdAt).toLocaleDateString('ko-KR')}
                       </span>
                     </div>
                     {user.lastSignInTime && (
-                      <div style={{ fontSize: '11px', color: '#95a5a6', marginTop: '4px' }}>
+                      <div className="c-admin-surface-a8c6ed70" >
                         최근: {new Date(user.lastSignInTime).toLocaleDateString('ko-KR')}
                       </div>
                     )}
                   </td>
-                  <td style={{ padding: '16px', textAlign: 'center' }}>
-                    <span style={{
-                      display: 'inline-block',
-                      padding: '4px 12px',
-                      backgroundColor: user.reportCount > 0 ? '#e8f5e9' : '#f5f5f5',
-                      color: user.reportCount > 0 ? '#27ae60' : '#95a5a6',
-                      borderRadius: '12px',
-                      fontSize: '13px',
-                      fontWeight: 'bold'
-                    }}>
+                  <td className="c-admin-surface-635c8a8c" >
+                    <span className="c-admin-surface-8d8d0389" style={{backgroundColor: user.reportCount > 0 ? '#e8f5e9' : '#f5f5f5', color: user.reportCount > 0 ? '#226344' : 'var(--portal-slate-500)'}}>
                       {user.reportCount}
                     </span>
                   </td>
-                  <td style={{ padding: '16px', textAlign: 'center' }}>
+                  <td className="c-admin-surface-635c8a8c" >
                     {user.disabled ? (
-                      <span style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '4px 10px',
-                        backgroundColor: '#ffebee',
-                        color: '#e74c3c',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                        fontWeight: 'bold'
-                      }}>
+                      <span className="c-admin-surface-73d7ec56" >
                         <Ban size={12} />
                         비활성
                       </span>
                     ) : (
-                      <span style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '4px 10px',
-                        backgroundColor: '#e8f5e9',
-                        color: '#27ae60',
-                        borderRadius: '12px',
-                        fontSize: '12px',
-                        fontWeight: 'bold'
-                      }}>
+                      <span className="c-admin-surface-bf20c599" >
                         <CheckCircle size={12} />
                         활성
                       </span>
                     )}
                   </td>
-                  <td style={{ padding: '16px', textAlign: 'center' }}>
+                  <td className="c-admin-surface-635c8a8c" >
                     <button
                       onClick={() => handleToggleUserStatus(user.uid, user.disabled)}
-                      style={{
-                        padding: '6px 14px',
-                        backgroundColor: user.disabled ? '#27ae60' : '#e74c3c',
-                        color: 'white',
-                        border: 'none',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        fontSize: '12px',
-                        fontWeight: '500'
-                      }}
+                      className="c-admin-surface-e14cca60" style={{backgroundColor: user.disabled ? '#226344' : '#b42318'}}
                     >
                       {user.disabled ? '활성화' : '비활성화'}
                     </button>
@@ -334,17 +274,11 @@ interface StatCardProps {
 
 function StatCard({ label, value, color }: StatCardProps) {
   return (
-    <div style={{
-      backgroundColor: 'white',
-      padding: '18px',
-      borderRadius: '8px',
-      border: `2px solid ${color}`,
-      boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-    }}>
-      <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: '#7f8c8d', fontWeight: '500' }}>
+    <div className="c-admin-surface-4785209b" style={{border: `2px solid ${color}`}}>
+      <p className="c-admin-surface-47f809bf" >
         {label}
       </p>
-      <p style={{ margin: 0, fontSize: '28px', color, fontWeight: 'bold' }}>
+      <p className="c-admin-surface-62d8db57" style={{color}}>
         {value}
       </p>
     </div>

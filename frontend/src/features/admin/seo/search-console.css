@@ -1,0 +1,21 @@
+.gsc-panel {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.gsc-panel small {
+  display: block;
+  font-size: .8125rem;
+  font-weight: 500;
+}
+.gsc-panel .gsc-row {
+  display: grid;
+  gap: .5rem;
+  padding: .875rem 0;
+}
+@media (min-width: 64rem) {
+  .gsc-panel .gsc-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: center;
+    gap: 1rem;
+  }
+}

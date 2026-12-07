@@ -31,7 +31,9 @@ describe('PublicStatisticsPage', () => {
     expect(container.textContent).toContain('54,569');
     expect(container.textContent).toContain('878');
     expect(container.textContent).toContain('사람 수나 해당 연도 발생 사건의 잔여 건수로 단정하지 않습니다');
-    expect(container.querySelector('table')).toBeTruthy();
+    expect(container.querySelector('.f-stat-table')?.tabIndex).toBe(0);
+    expect(container.querySelectorAll('th[scope=col]')).toHaveLength(6);
+    expect(container.querySelector('th[scope=row]')).toBeTruthy();
   });
 
   it('connects category cards to the current-case route callback', async () => {

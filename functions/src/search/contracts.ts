@@ -11,6 +11,7 @@ export interface PublicSearchItem {
   statusLabel?: string;
   sourceLabel: string;
   publishedAt?: string;
+  missingDate?: string;
   href: string;
 }
 
@@ -26,7 +27,7 @@ export type PublicSearchProvider = PublicSearchResponse["provider"];
 
 export const PUBLIC_SEARCH_ITEM_KEYS: Array<keyof PublicSearchItem> = [
   "id", "kind", "title", "summary", "regionLabel", "thumbnailUrl",
-  "statusLabel", "sourceLabel", "publishedAt", "href",
+  "statusLabel", "sourceLabel", "publishedAt", "missingDate", "href",
 ];
 
 export const FORBIDDEN_PUBLIC_SEARCH_KEYS = [

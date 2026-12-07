@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import { X, Info, AlertTriangle } from 'lucide-react';
 import type { Announcement } from '../types/announcement';
@@ -24,6 +25,8 @@ export default function AnnouncementPopup({ announcements, onClose }: Props) {
   );
 
   // 모든 공지를 이미 봤으면 닫기
+  const dialogRef = useDialogFocus(visibleAnnouncements.length > 0, () => handleClose());
+
   useEffect(() => {
     if (visibleAnnouncements.length === 0) {
       onClose();
@@ -74,171 +77,16 @@ export default function AnnouncementPopup({ announcements, onClose }: Props) {
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.6)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 9999,
-        padding: '20px'
-      }}
-      onClick={() => handleClose()}
-    >
-      <div
-        style={{
-          backgroundColor: 'white',
-          borderRadius: '16px',
-          padding: 0,
-          maxWidth: '600px',
-          width: '100%',
-          maxHeight: '80vh',
-          overflow: 'auto',
-          boxShadow: '0 20px 60px rgba(0,0,0,0.3)',
-          animation: 'slideIn 0.3s ease-out'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* 헤더 */}
-        <div
-          style={{
-            padding: '24px 24px 20px 24px',
-            borderBottom: '2px solid #f0f0f0',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            backgroundColor: isWarning ? '#fff3cd' : '#d1ecf1'
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1 }}>
-            {isWarning ? (
-              <AlertTriangle size={28} color="#856404" />
-            ) : (
-              <Info size={28} color="#0c5460" />
-            )}
-            <div style={{ flex: 1 }}>
-              <h3 style={{
-                margin: 0,
-                fontSize: '20px',
-                fontWeight: 'bold',
-                color: isWarning ? '#856404' : '#0c5460'
-              }}>
-                {currentAnnouncement.popupTitle || (isWarning ? '중요 공지' : '알림')}
-              </h3>
-              {visibleAnnouncements.length > 1 && (
-                <p style={{
-                  margin: '4px 0 0 0',
-                  fontSize: '12px',
-                  color: '#666'
-                }}>
-                  {currentIndex + 1} / {visibleAnnouncements.length}
-                </p>
-              )}
-            </div>
-          </div>
-          <button
-            onClick={() => handleClose()}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '24px',
-              cursor: 'pointer',
-              color: '#999',
-              padding: '4px',
-              borderRadius: '4px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = 'rgba(0,0,0,0.05)'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-          >
-            <X size={24} />
-          </button>
-        </div>
-
-        {/* 내용 */}
-        <div style={{ padding: '32px 24px' }}>
-          <p style={{
-            margin: 0,
-            fontSize: '16px',
-            lineHeight: '1.6',
-            color: '#2c3e50',
-            whiteSpace: 'pre-wrap'
-          }}>
-            {currentAnnouncement.text}
-          </p>
-        </div>
-
-        {/* 하단 버튼 */}
-        <div style={{
-          padding: '20px 24px',
-          borderTop: '1px solid #f0f0f0',
-          display: 'flex',
-          gap: '12px',
-          justifyContent: 'flex-end',
-          backgroundColor: '#f8f9fa'
-        }}>
-          <button
-            onClick={handleDismissToday}
-            style={{
-              padding: '10px 20px',
-              backgroundColor: '#6c757d',
-              color: 'white',
-              border: 'none',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              fontSize: '14px',
-              fontWeight: '500',
-              transition: 'all 0.2s'
-            }}
-            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#5a6268'}
-            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = '#6c757d'}
-          >
-            오늘 하루 보지 않기
-          </button>
-          <button
-            onClick={() => handleClose()}
-            style={{
-              padding: '10px 24px',
-              backgroundColor: isWarning ? '#ffc107' : '#17a2b8',
-              color: isWarning ? '#000' : 'white',
-              border: 'none',
-              borderRadius: '8px',
-              cursor: 'pointer',
-              fontSize: '14px',
-              fontWeight: 'bold',
-              transition: 'all 0.2s'
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = isWarning ? '#e0a800' : '#138496';
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = isWarning ? '#ffc107' : '#17a2b8';
-            }}
-          >
-            {currentAnnouncement.popupButtonText || '확인'}
-          </button>
-        </div>
+    <div className="c-dialog-backdrop" onClick={() => handleClose()}>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="announcement-title" tabIndex={-1} className="c-dialog" onClick={(event) => event.stopPropagation()}>
+        <header className="c-dialog__header">
+          {isWarning ? <AlertTriangle size={24} className="text-amber-800" /> : <Info size={24} className="text-blue-800" />}
+          <div className="min-w-0 flex-1"><h2 id="announcement-title">{currentAnnouncement.popupTitle || (isWarning ? '중요 공지' : '알림')}</h2>{visibleAnnouncements.length > 1 && <p className="mt-1 text-sm text-slate-600">{currentIndex + 1} / {visibleAnnouncements.length}</p>}</div>
+          <button type="button" onClick={() => handleClose()} aria-label="공지 닫기" className="min-h-11 min-w-11"><X size={24} /></button>
+        </header>
+        <div className="c-dialog__body"><p className="whitespace-pre-wrap">{currentAnnouncement.text}</p></div>
+        <footer className="c-dialog__footer"><button type="button" onClick={handleDismissToday} className="c-button" data-variant="secondary">오늘 하루 보지 않기</button><button type="button" onClick={() => handleClose()} className="c-button">{currentAnnouncement.popupButtonText || '확인'}</button></footer>
       </div>
-
-      <style>{`
-        @keyframes slideIn {
-          from {
-            opacity: 0;
-            transform: translateY(-20px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
     </div>
   );
 }

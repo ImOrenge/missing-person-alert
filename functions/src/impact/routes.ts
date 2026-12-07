@@ -1,8 +1,12 @@
+import {registerVitals} from "./vitals";
+import {registerAnonymousCounters} from "./counters";
 import type * as admin from "firebase-admin";
 import type {Express, Request, Response} from "express";
 import {projectPublicImpactMonth} from "./model";
 
 export const registerPublicImpactRoutes = (app: Express, db: admin.firestore.Firestore): void => {
+  registerAnonymousCounters(app, db);
+  registerVitals(app, db);
   app.get("/api/public/impact/monthly", async (_req: Request, res: Response) => {
     try {
       const snapshot = await db.collection("impact_monthly").where("published", "==", true).limit(36).get();

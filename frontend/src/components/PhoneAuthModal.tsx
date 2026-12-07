@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import React, { useState, useEffect, useRef } from 'react';
 import { X, Phone, Lock } from 'lucide-react';
 import {
@@ -213,15 +214,16 @@ export const PhoneAuthModal: React.FC<PhoneAuthModalProps> = ({
     return `${mins}:${secs.toString().padStart(2, '0')}`;
   };
 
+  const dialogRef = useDialogFocus(isOpen, handleClose);
   if (!isOpen) return null;
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6 relative">
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label="전화번호 인증" tabIndex={-1} className="c-dialog bg-white max-w-md w-full p-6 relative">
         {/* 닫기 버튼 */}
         <button
           onClick={handleClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600"
+          className="absolute top-4 right-4 text-slate-500 hover:text-gray-600"
         >
           <X size={24} />
         </button>
@@ -246,17 +248,17 @@ export const PhoneAuthModal: React.FC<PhoneAuthModalProps> = ({
                 전화번호
               </label>
               <div className="relative">
-                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
                 <input
                   type="tel"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   placeholder="010-1234-5678"
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                   disabled={loading}
                 />
               </div>
-              <p className="mt-2 text-xs text-gray-500">
+              <p className="mt-2 text-sm text-gray-500">
                 * 한국 전화번호만 지원합니다 (예: 010-1234-5678)
               </p>
             </div>
@@ -264,7 +266,7 @@ export const PhoneAuthModal: React.FC<PhoneAuthModalProps> = ({
             <button
               onClick={handleSendCode}
               disabled={loading}
-              className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+              className="w-full bg-blue-600 text-white py-3 rounded-sm font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
             >
               {loading ? '전송 중...' : '인증 코드 받기'}
             </button>
@@ -280,20 +282,20 @@ export const PhoneAuthModal: React.FC<PhoneAuthModalProps> = ({
                   인증 코드
                 </label>
                 {countdown > 0 && (
-                  <span className="text-sm text-red-500 font-medium">
+                  <span className="text-sm text-red-700 font-medium">
                     {formatTime(countdown)}
                   </span>
                 )}
               </div>
               <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" size={20} />
                 <input
                   type="text"
                   value={verificationCode}
                   onChange={(e) => setVerificationCode(e.target.value.replace(/[^0-9]/g, ''))}
                   placeholder="6자리 인증 코드"
                   maxLength={6}
-                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-center text-2xl tracking-widest"
+                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent text-center text-2xl tracking-widest"
                   disabled={loading}
                   autoFocus
                 />
@@ -308,14 +310,14 @@ export const PhoneAuthModal: React.FC<PhoneAuthModalProps> = ({
                   setCountdown(0);
                 }}
                 disabled={loading}
-                className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-lg font-medium hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                className="flex-1 bg-gray-200 text-gray-700 py-3 rounded-sm font-medium hover:bg-gray-300 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
               >
                 다시 입력
               </button>
               <button
                 onClick={handleVerifyCode}
                 disabled={loading || verificationCode.length !== 6}
-                className="flex-1 bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+                className="flex-1 bg-blue-600 text-white py-3 rounded-sm font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
               >
                 {loading ? '확인 중...' : '인증하기'}
               </button>
@@ -324,7 +326,7 @@ export const PhoneAuthModal: React.FC<PhoneAuthModalProps> = ({
             <button
               onClick={handleSendCode}
               disabled={loading || countdown > 120}
-              className="w-full text-blue-600 text-sm hover:underline disabled:text-gray-400 disabled:no-underline"
+              className="w-full text-blue-600 text-sm hover:underline disabled:text-slate-500 disabled:no-underline"
             >
               인증 코드 재전송
             </button>
@@ -335,8 +337,8 @@ export const PhoneAuthModal: React.FC<PhoneAuthModalProps> = ({
         <div id="recaptcha-container" className="mt-4"></div>
 
         {/* 보안 안내 */}
-        <div className="mt-6 p-4 bg-blue-50 rounded-lg">
-          <p className="text-xs text-blue-800">
+        <div className="mt-6 p-4 bg-blue-50 rounded-sm">
+          <p className="text-sm text-blue-800">
             <strong>보안 안내:</strong> 인증 코드는 타인에게 절대 공유하지 마세요.
             실종자 알림 시스템은 어떠한 경우에도 전화나 문자로 인증 코드를 요구하지 않습니다.
           </p>

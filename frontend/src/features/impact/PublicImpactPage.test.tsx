@@ -30,7 +30,8 @@ describe('PublicImpactPage', () => {
   it('does not fabricate metrics when no month is approved', async () => {
     global.fetch = jest.fn().mockResolvedValue({ok: true, json: async () => ({success: true, items: []})});
     await act(async () => { root.render(<PublicImpactPage onOpenMap={jest.fn()} onOpenStatistics={jest.fn()} />); await Promise.resolve(); await Promise.resolve(); });
-    expect(container.textContent).toContain('아직 공개 승인된 Impact 월이 없습니다');
+    expect(container.textContent).toContain('아직 공개된 월별 성과가 없습니다');
+    expect(container.querySelector('details')?.open).toBe(false);
     expect(container.textContent).toContain('검증 전 숫자를 임의로 표시하지 않습니다');
   });
 
@@ -47,6 +48,6 @@ describe('PublicImpactPage', () => {
     global.fetch = jest.fn().mockRejectedValue(new Error('offline'));
     await act(async () => { root.render(<PublicImpactPage onOpenMap={jest.fn()} onOpenStatistics={jest.fn()} />); await Promise.resolve(); await Promise.resolve(); });
     expect(container.textContent).toContain('공익성과를 불러오지 못했습니다');
-    expect(container.textContent).not.toContain('아직 공개 승인된 Impact 월이 없습니다');
+    expect(container.textContent).not.toContain('아직 공개된 월별 성과가 없습니다');
   });
 });

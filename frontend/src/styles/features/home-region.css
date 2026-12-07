@@ -1,0 +1,39 @@
+.home-interest { min-width: 0; font-size: 14px; line-height: 1.5; color: var(--home-ink); }
+.home-interest__tools, .home-interest__actions {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px;
+}
+.home-interest__tools { justify-content: space-between; }
+.home-interest :is(button, .home-interest__actions a) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px;
+  font-weight: 700; text-decoration: underline; text-underline-offset: 4px;
+}
+.home-interest .c-button { text-decoration: none; }
+.home-interest button:disabled { opacity: .55; }
+.home-interest__tools button:last-child { color: var(--home-teal); }
+.home-interest :is(form, .home-interest__preview) {
+  padding: 12px 0 0; border-top: 1px solid var(--home-line); word-break: keep-all; overflow-wrap: anywhere;
+}
+.home-interest p { color: #43596e; margin: 4px 0 8px; }
+.home-interest__fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(134px,100%),1fr)); gap: 8px; }
+.home-interest__fields label { font-weight: 700; min-width: 0; }
+.home-interest select { display: block; width: 100%; min-height: 44px; margin-top: 4px; font-size: 16px; }
+.home-interest__actions { margin: 8px 0; }
+.home-interest__preview h2 { font-size: 18px; font-weight: 750; }
+.home-interest__preview ul { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
+.home-interest__preview li a { display: grid; gap: 2px; height: 100%; align-content: start; color: inherit; text-decoration: none; }
+.home-interest__preview li strong { margin-top: 4px; font-size: 16px; }
+.home-interest__portrait {
+  display: grid; place-items: center; height: clamp(86px,28vw,150px);
+  border-radius: 8px; overflow: hidden; background: #edf3f7; color: #52657b;
+}
+.home-interest__portrait img { width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.home-interest__preview .home-interest__actions a {
+  flex: 1 1 132px; padding: 6px; border: 1px solid var(--home-line); border-radius: 8px;
+  text-decoration: none; color: var(--home-blue); text-align: center;
+}
+.home-interest :is(button, a, select):focus-visible { outline: 3px solid var(--home-blue); outline-offset: 1px; }
+.home-interest a:hover { text-decoration: underline; }
+@media (max-width: 375px) {
+  .home-interest__preview ul { gap: 6px; font-size: 13px; }
+  .home-interest__actions { column-gap: 6px; }
+}

@@ -8,6 +8,7 @@ export interface ReportLocationInput {
 }
 
 export interface CreateReportV2Input {
+  person?: import('./publicReport').ReportPersonInfo;
   clientRequestId: string;
   caseId?: string;
   reportType: ReportTypeV2;
@@ -40,10 +41,13 @@ export interface OwnReportListItemDto {
   createdAt: string;
   updatedAt: string;
   needsInformation: boolean;
+  canSupplement?: boolean;
   informationRequestMessage?: string;
 }
 
 export interface OwnReportDetailDto extends OwnReportListItemDto {
+  additionalInformation?: Array<{message: string; createdAt: string; mediaCount: number}>;
+  person?: import('./publicReport').ReportPersonInfo | null;
   description: string;
   mediaCount: number;
 }

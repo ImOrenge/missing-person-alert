@@ -17,6 +17,7 @@ export const UI_FEATURE_FLAG_NAMES = [
   'public_statistics_enabled',
   'public_impact_enabled',
   'public_data_admin_enabled',
+  'nepal_flood_statistics_enabled',
 ] as const;
 
 export type UiFeatureFlagName = typeof UI_FEATURE_FLAG_NAMES[number];

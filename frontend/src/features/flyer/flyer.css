@@ -1,0 +1,97 @@
+.ma-flyer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.ma-flyer-controls {
+  display: grid;
+  gap: 1rem;
+  padding: 1.25rem;
+  background: white;
+  color: #142c47;
+  border: 1px solid #cbd5e1;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.ma-flyer-controls h2 {
+  font-size: 1.5rem;
+  font-weight: 750;
+}
+.ma-flyer-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.ma-flyer-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1rem;
+  min-height: 44px;
+  border: 1px solid #778a9f;
+  font-weight: 700;
+  border-radius: 0.3rem;
+}
+.ma-flyer-action[aria-pressed='true'] {
+  background: #ddf5ef;
+  border: 2px solid #00685e;
+  color: #00483f;
+  text-decoration: underline;
+}
+.ma-flyer-export {
+  background: #143956;
+  color: white;
+}
+.ma-flyer-action:disabled {
+  opacity: 0.58;
+}
+.ma-flyer :focus-visible {
+  outline: 3px solid #1677bb;
+  outline-offset: 3px;
+}
+.ma-flyer-preview:not(:empty) {
+  padding: clamp(0.4rem, 2vw, 1.5rem);
+  background: #dfe7ee;
+}
+.ma-flyer-preview canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  box-shadow: 0 2px 8px #142c4726;
+}
+.ma-flyer-sheet {
+  display: none;
+}
+@media (max-width: 740px) {
+  .ma-flyer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media print {
+  .ma-flyer {
+    display: none !important;
+  }
+  html:has(body > .ma-flyer-sheet),
+  body:has(> .ma-flyer-sheet) {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    display: block !important;
+    overflow: visible !important;
+    height: auto !important;
+  }
+  body:has(> .ma-flyer-sheet) > :not(.ma-flyer-sheet) {
+    display: none !important;
+  }
+  body > .ma-flyer-sheet {
+    display: block !important;
+    width: 209.9mm !important;
+    height: 296.8mm !important;
+    max-width: none !important;
+    max-height: none !important;
+    break-inside: avoid;
+    print-color-adjust: exact;
+  }
+}

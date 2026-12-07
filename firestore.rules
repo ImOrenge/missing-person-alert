@@ -35,9 +35,16 @@ service cloud.firestore {
     }
 
     // 승인된 최소 공개 투영본만 공개 클라이언트가 읽을 수 있다.
+    function linkedCasePublic(id) {
+      let item = get(/databases/$(database)/documents/missingPersons/$(id)).data;
+      return item.source == 'api' && item.status == 'active' && item.seoVisible == true
+        && item.get('visibility', {}).get('public', true) != false
+        && item.get('visibility', {}).get('searchable', true) != false;
+    }
     match /publicReports/{reportId} {
       allow read: if resource.data.visibility == 'public'
-        && resource.data.status in ['approved', 'forwarded', 'confirmed'];
+        && resource.data.status in ['approved', 'forwarded', 'confirmed']
+        && (resource.data.get('caseId', null) in [null, ''] || linkedCasePublic(resource.data.caseId));
       allow write: if false;
     }
 
@@ -215,28 +222,11 @@ service cloud.firestore {
     }
 
     function validateActiveSession(data, sessionId) {
-      return data.keys().hasOnly([
-        'sessionId',
-        'lastActive',
-        'createdAt',
-        'updatedAt',
-        'isActive',
-        'userId',
-        'userEmail',
-        'displayName',
-        'userAgent',
-        'platform'
-      ]) &&
-        data.sessionId is string && data.sessionId == sessionId &&
-        data.lastActive is int && data.lastActive > 0 &&
-        (!('createdAt' in data) || (data.createdAt is int && data.createdAt > 0)) &&
-        (!('updatedAt' in data) || (data.updatedAt is int && data.updatedAt > 0)) &&
-        (!('isActive' in data) || data.isActive is bool) &&
-        (!('userId' in data) || data.userId == null || data.userId is string) &&
-        (!('userEmail' in data) || data.userEmail == null || data.userEmail is string) &&
-        (!('displayName' in data) || data.displayName == null || data.displayName is string) &&
-        (!('userAgent' in data) || data.userAgent == null || (data.userAgent is string && data.userAgent.size() <= 500)) &&
-        (!('platform' in data) || data.platform == null || (data.platform is string && data.platform.size() <= 100));
+      return data.keys().hasOnly(['sessionId', 'createdAt', 'updatedAt', 'lastActive', 'isActive', 'authenticated']) &&
+        sessionId.matches('^sess_[a-f0-9-]{36}$') && data.sessionId == sessionId &&
+        data.createdAt is int && data.createdAt > 0 && data.createdAt <= data.lastActive &&
+        data.lastActive is int && data.lastActive <= request.time.toMillis() + 300000 &&
+        data.updatedAt == data.lastActive && data.isActive is bool && data.authenticated is bool;
     }
 
     // 공지사항 컬렉션
@@ -273,7 +263,8 @@ service cloud.firestore {
 
     // 실종자 데이터 컬렉션
     match /missingPersons/{personId} {
-      allow read: if true;
+      // Public clients receive only the filtered API projection.
+      allow read: if isPublicDataStaff();
 
       // 공식 수색 데이터 수집·변경은 Admin SDK 파이프라인만 수행한다.
       allow create, update, delete: if false;
@@ -337,27 +328,19 @@ service cloud.firestore {
 
     // 실종자 댓글 컬렉션
     match /missingPersonComments/{commentId} {
-      allow read: if true;
-
-      allow create: if isAuthenticated() && validateCommentCreate(request.resource.data);
-
-      allow update: if isCommentOwner() && validateCommentUpdate(request.resource.data);
-
-      allow delete: if isCommentOwner() || isAdmin();
+      // 공개 투영과 모든 변경은 Functions API에서만 수행한다.
+      allow read, write: if false;
     }
 
     // 댓글 신고 컬렉션
     match /commentReports/{reportId} {
-      allow create: if isAuthenticated() && validateReport(request.resource.data);
-      allow read, update, delete: if isAdmin();
+      allow read, write: if false;
     }
 
     // 댓글 알림 컬렉션
     match /commentNotifications/{notificationId} {
       allow read: if request.auth != null && request.auth.uid == resource.data.userId;
-      allow create: if isAuthenticated() &&
-        validateNotification(request.resource.data) &&
-        request.resource.data.userId == request.auth.uid;
+      allow create: if false;
       allow update, delete: if request.auth != null && request.auth.uid == resource.data.userId;
     }
 

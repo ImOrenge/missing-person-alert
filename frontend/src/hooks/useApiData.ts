@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useEmergencyStore } from '../stores/emergencyStore';
-import { fetchMissingPersons } from '../services/apiService';
+import { fetchMissingPersonsSnapshot } from '../services/apiService';
 import type { MissingPerson } from '../types';
 
 const REFRESH_INTERVAL_MS = 10 * 60 * 1000;
@@ -13,18 +13,37 @@ export function useApiData() {
   const enqueueNewPersonAlert = useEmergencyStore(state => state.enqueueNewPersonAlert);
   const mountedRef = useRef(false);
   const loadingRef = useRef(false);
+  const generation = useRef(0);
   const initialLoadRef = useRef(true);
   const previousIdsRef = useRef<Set<string>>(new Set());
   const lastLoadedAtRef = useRef(0);
   const [hasLoadedPersons, setHasLoadedPersons] = useState(false);
+  const [snapshotMeta, setSnapshotMeta] = useState({totalCount: 0, capped: false});
+
+  const invalidate = useCallback(() => {
+    // Ignore any in-flight response from before disconnect or bfcache restore.
+    generation.current += 1;
+    loadingRef.current = false;
+    lastLoadedAtRef.current = 0;
+    setMissingPersons([]);
+    setSnapshotMeta({totalCount: 0, capped: false});
+    setConnectionStatus(false);
+    setHasLoadedPersons(true);
+  }, [setConnectionStatus, setMissingPersons]);
 
   const loadPersons = useCallback(async () => {
+    if (navigator.onLine === false) {
+      invalidate();
+      return;
+    }
     if (loadingRef.current) return;
     loadingRef.current = true;
+    const requestGeneration = generation.current;
 
     try {
-      const persons = await fetchMissingPersons();
-      if (!mountedRef.current) return;
+      const snapshot = await fetchMissingPersonsSnapshot();
+      const persons = snapshot.persons;
+      if (!mountedRef.current || requestGeneration !== generation.current) return;
 
       if (!initialLoadRef.current) {
         const newPersons: MissingPerson[] = persons.filter(person => !previousIdsRef.current.has(person.id));
@@ -35,17 +54,15 @@ export function useApiData() {
       initialLoadRef.current = false;
       lastLoadedAtRef.current = Date.now();
       setMissingPersons(persons);
+      setSnapshotMeta({totalCount: snapshot.totalCount, capped: snapshot.capped});
       setConnectionStatus(true);
       setHasLoadedPersons(true);
-    } catch (error) {
-      if (!mountedRef.current) return;
-      console.error('실종자 공개정보 조회 실패:', error);
-      setConnectionStatus(false);
-      setHasLoadedPersons(true);
+    } catch {
+      if (mountedRef.current && requestGeneration === generation.current) invalidate();
     } finally {
-      loadingRef.current = false;
+      if (requestGeneration === generation.current) loadingRef.current = false;
     }
-  }, [enqueueNewPersonAlert, setConnectionStatus, setMissingPersons]);
+  }, [enqueueNewPersonAlert, invalidate, setConnectionStatus, setMissingPersons]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -60,18 +77,33 @@ export function useApiData() {
         void loadPersons();
       }
     };
+    const restore = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      invalidate();
+      void loadPersons();
+    };
+    window.addEventListener('pageshow', restore);
+    window.addEventListener('offline', invalidate);
+    window.addEventListener('online', loadPersons);
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       mountedRef.current = false;
+      generation.current += 1;
+      loadingRef.current = false;
+      window.removeEventListener('pageshow', restore);
+      window.removeEventListener('offline', invalidate);
+      window.removeEventListener('online', loadPersons);
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, [loadPersons]);
+  }, [invalidate, loadPersons]);
 
   return {
     isConnected,
     hasLoadedPersons,
+    totalCount: snapshotMeta.totalCount,
+    capped: snapshotMeta.capped,
     refresh: loadPersons
   };
 }

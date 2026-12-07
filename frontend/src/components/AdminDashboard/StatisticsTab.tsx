@@ -1,3 +1,4 @@
+import '../../styles/components/admin-surfaces.css';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { BarChart3, TrendingUp, Users, FileText, MapPin, Calendar, RefreshCw, Clock, History, Activity, Copy, Check } from 'lucide-react';
 import { getAuth } from 'firebase/auth';
@@ -35,12 +36,7 @@ interface Statistics {
 }
 
 interface LiveSession {
-  sessionId: string;
-  userId: string | null;
-  userEmail: string | null;
-  displayName: string | null;
-  userAgent: string | null;
-  platform: string | null;
+  authenticated: boolean;
   createdAt: number | null;
   updatedAt: number | null;
   lastActive: number | null;
@@ -189,12 +185,7 @@ export default function StatisticsTab() {
           activeAuthenticated: typeof rawSessions.activeAuthenticated === 'number' ? rawSessions.activeAuthenticated : 0,
           activeGuests: typeof rawSessions.activeGuests === 'number' ? rawSessions.activeGuests : 0,
           liveSessions: Array.isArray(rawSessions.liveSessions) ? rawSessions.liveSessions.map((session: any) => ({
-            sessionId: session.sessionId || 'unknown',
-            userId: session.userId ?? null,
-            userEmail: session.userEmail ?? null,
-            displayName: session.displayName ?? null,
-            userAgent: session.userAgent ?? null,
-            platform: session.platform ?? null,
+            authenticated: session.authenticated === true,
             createdAt: typeof session.createdAt === 'number' ? session.createdAt : null,
             updatedAt: typeof session.updatedAt === 'number' ? session.updatedAt : null,
             lastActive: typeof session.lastActive === 'number' ? session.lastActive : null,
@@ -420,8 +411,8 @@ export default function StatisticsTab() {
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '60px', color: '#95a5a6' }}>
-        <RefreshCw size={32} className="animate-spin" style={{ margin: '0 auto 10px' }} />
+      <div className="c-admin-surface-bcb11c34" >
+        <RefreshCw size={32} className="animate-spin c-admin-surface-b2e77590"  />
         <p>통계 데이터를 불러오는 중...</p>
       </div>
     );
@@ -429,8 +420,8 @@ export default function StatisticsTab() {
 
   if (!stats) {
     return (
-      <div style={{ textAlign: 'center', padding: '60px', color: '#95a5a6' }}>
-        <BarChart3 size={48} style={{ margin: '0 auto 10px', opacity: 0.3 }} />
+      <div className="c-admin-surface-bcb11c34" >
+        <BarChart3 size={48} className="c-admin-surface-ae8e4abf"  />
         <p>통계 데이터를 불러올 수 없습니다</p>
       </div>
     );
@@ -439,28 +430,20 @@ export default function StatisticsTab() {
   const renderBreakdownList = (items: SummaryBreakdown[], key: 'status' | 'type' | 'gender' | 'region') => {
     if (!items || items.length === 0) {
       return (
-        <div style={{ fontSize: '13px', color: '#95a5a6' }}>
+        <div className="c-admin-surface-7518515b" >
           데이터가 없습니다
         </div>
       );
     }
 
     return (
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '4px' }}>
+      <ul className="c-admin-surface-8adf643c" >
         {items.slice(0, 5).map((item, index) => (
           <li
             key={`${key}-${index}`}
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              fontSize: '13px',
-              color: '#2d3436',
-              backgroundColor: '#f8fafc',
-              borderRadius: '6px',
-              padding: '6px 10px'
-            }}
+            className="c-admin-surface-6bc05718"
           >
-            <span style={{ fontWeight: 600 }}>{item[key] || '미상'}</span>
+            <span className="c-admin-surface-21a1be8a" >{item[key] || '미상'}</span>
             <span>{item.count.toLocaleString()}명</span>
           </li>
         ))}
@@ -484,37 +467,26 @@ export default function StatisticsTab() {
 
   return (
     <div>
-      <div style={{ marginBottom: '32px', backgroundColor: 'white', padding: '20px', borderRadius: '12px', boxShadow: '0 12px 32px rgba(15, 23, 42, 0.08)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+      <div className="c-admin-surface-50615014" >
+        <div className="c-admin-surface-8f530d8b" >
           <div>
-            <h3 style={{ margin: 0, fontSize: '20px', color: '#1f2937', fontWeight: 'bold' }}>
+            <h3 className="c-admin-surface-b71bc4aa" >
               실종자 요약 리포트
             </h3>
-            <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#6b7280' }}>
+            <p className="c-admin-surface-32fccea7" >
               실종자 현황을 이벤트 기반으로 집계한 관리자용 리포트
             </p>
             {summary && (
-              <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#94a3b8' }}>
+              <p className="c-admin-surface-b7bb21bb" >
                 생성: {formatSummaryTimestamp(summary.generatedAt)} / 업데이트: {formatSummaryTimestamp(summary.updatedAt)}
               </p>
             )}
           </div>
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div className="c-admin-surface-d1956ddc" >
             <button
               onClick={loadSummary}
               disabled={summaryLoading || summaryRefreshing}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '8px 14px',
-                borderRadius: '6px',
-                border: '1px solid #d1d5db',
-                backgroundColor: 'white',
-                color: '#1f2937',
-                cursor: summaryLoading || summaryRefreshing ? 'not-allowed' : 'pointer',
-                fontSize: '13px'
-              }}
+              className="c-admin-surface-bfebf03d" style={{cursor: summaryLoading || summaryRefreshing ? 'not-allowed' : 'pointer'}}
             >
               <RefreshCw size={14} className={summaryLoading ? 'animate-spin' : ''} />
               새로고침
@@ -522,18 +494,7 @@ export default function StatisticsTab() {
             <button
               onClick={handleRecalculateSummary}
               disabled={summaryRefreshing || summaryLoading}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '6px',
-                padding: '8px 14px',
-                borderRadius: '6px',
-                border: 'none',
-                backgroundColor: '#2563eb',
-                color: 'white',
-                cursor: summaryRefreshing || summaryLoading ? 'not-allowed' : 'pointer',
-                fontSize: '13px'
-              }}
+              className="c-admin-surface-5946829b" style={{cursor: summaryRefreshing || summaryLoading ? 'not-allowed' : 'pointer'}}
             >
               <Activity size={14} className={summaryRefreshing ? 'animate-spin' : ''} />
               재계산
@@ -542,85 +503,50 @@ export default function StatisticsTab() {
         </div>
 
         {summaryLoading && !summary ? (
-          <div style={{ textAlign: 'center', padding: '30px', color: '#94a3b8' }}>
-            <RefreshCw size={24} className="animate-spin" style={{ marginBottom: '8px' }} />
-            <p style={{ margin: 0, fontSize: '13px' }}>리포트를 불러오는 중입니다...</p>
+          <div className="c-admin-surface-bb28ace8" >
+            <RefreshCw size={24} className="animate-spin c-admin-surface-16949d4d"  />
+            <p className="c-admin-surface-037756ae" >리포트를 불러오는 중입니다...</p>
           </div>
         ) : summary ? (
-          <div style={{ display: 'grid', gap: '20px' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '14px' }}>
-              <SummaryCard label="전체 등록" value={summary.totals.total} accent="#0ea5e9" />
+          <div className="c-admin-surface-cff380b4" >
+            <div className="c-admin-surface-fc51c421" >
+              <SummaryCard label="전체 등록" value={summary.totals.total} accent="#1558a6" />
               <SummaryCard label="수색 중" value={summary.totals.active} accent="#ef4444" />
-              <SummaryCard label="발견 완료" value={summary.totals.found} accent="#22c55e" />
-              <SummaryCard label="조사 중" value={summary.totals.investigating} accent="#f97316" />
+              <SummaryCard label="발견 완료" value={summary.totals.found} accent="#226344" />
+              <SummaryCard label="조사 중" value={summary.totals.investigating} accent="#8a5200" />
               <SummaryCard label="기타 상태" value={summary.totals.other} accent="#6366f1" />
             </div>
 
             <SummarySection title="SNS 공유용 실종 리포트">
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBottom: '10px' }}>
+              <div className="c-admin-surface-b00151b9" >
                 {shareRanges.map((range) => {
                   const active = shareRange === range;
                   return (
                     <button
                       key={range}
                       onClick={() => setShareRange(range)}
-                      style={{
-                        padding: '6px 12px',
-                        borderRadius: '6px',
-                        border: active ? '1px solid #2563eb' : '1px solid #cbd5f5',
-                        backgroundColor: active ? '#2563eb' : '#ffffff',
-                        color: active ? '#ffffff' : '#1d4ed8',
-                        fontSize: '12px',
-                        fontWeight: active ? 700 : 500,
-                        cursor: 'pointer',
-                        transition: 'all 0.2s'
-                      }}
+                      className="c-admin-surface-16982e06" style={{border: active ? '1px solid #2563eb' : '1px solid #cbd5f5', backgroundColor: active ? '#2563eb' : '#ffffff', color: active ? '#ffffff' : '#1d4ed8', fontWeight: active ? 700 : 500}}
                     >
                       {SHARE_RANGE_LABELS[range]}
                     </button>
                   );
                 })}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div className="c-admin-surface-90543b1c" >
                 <textarea
                   value={shareSummaryText}
                   readOnly
                   placeholder="데이터를 불러오는 중입니다. 잠시만 기다려주세요."
-                  style={{
-                    width: '100%',
-                    minHeight: '160px',
-                    resize: 'vertical',
-                    borderRadius: '8px',
-                    border: '1px solid #d1d5db',
-                    padding: '12px',
-                    fontSize: '13px',
-                    lineHeight: 1.6,
-                    color: '#1f2937',
-                    backgroundColor: '#ffffff',
-                    fontFamily: 'Pretendard, "Noto Sans KR", sans-serif'
-                  }}
+                  className="c-admin-surface-4ea3d868"
                 />
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
-                  <span style={{ fontSize: '12px', color: '#64748b' }}>
+                <div className="c-admin-surface-f7525d8f" >
+                  <span className="c-admin-surface-b39979c6" >
                     복사 후 해시태그나 문구를 상황에 맞게 다듬어 SNS에 공유하세요.
                   </span>
                   <button
                     onClick={handleCopyShare}
                     disabled={!isShareReady}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '8px 14px',
-                      borderRadius: '6px',
-                      border: 'none',
-                      backgroundColor: isShareReady ? '#2563eb' : '#d1d5db',
-                      color: isShareReady ? '#ffffff' : '#94a3b8',
-                      cursor: isShareReady ? 'pointer' : 'not-allowed',
-                      fontSize: '13px',
-                      fontWeight: 600,
-                      transition: 'background-color 0.2s ease'
-                    }}
+                    className="c-admin-surface-8e4cef9e" style={{backgroundColor: isShareReady ? '#2563eb' : '#d1d5db', color: isShareReady ? '#ffffff' : 'var(--portal-slate-500)', cursor: isShareReady ? 'pointer' : 'not-allowed'}}
                   >
                     {copySuccess ? <Check size={16} /> : <Copy size={16} />}
                     {copySuccess ? '복사 완료' : '요약 복사'}
@@ -629,7 +555,7 @@ export default function StatisticsTab() {
               </div>
             </SummarySection>
 
-            <div style={{ display: 'grid', gap: '16px', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+            <div className="c-admin-surface-1fb6fb71" >
               <SummarySection title="상태별 현황">
                 {renderBreakdownList(summary.statuses, 'status')}
               </SummarySection>
@@ -646,61 +572,61 @@ export default function StatisticsTab() {
 
             <SummarySection title="최근 등록된 실종자 (최대 20명)">
               {summary.recent && summary.recent.length > 0 ? (
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
+                <table className="c-admin-surface-ea03b9aa" >
                   <thead>
-                    <tr style={{ backgroundColor: '#f1f5f9', textAlign: 'left', color: '#475569' }}>
-                      <th style={{ padding: '10px', borderBottom: '1px solid #e2e8f0' }}>이름</th>
-                      <th style={{ padding: '10px', borderBottom: '1px solid #e2e8f0' }}>상태</th>
-                      <th style={{ padding: '10px', borderBottom: '1px solid #e2e8f0' }}>유형</th>
-                      <th style={{ padding: '10px', borderBottom: '1px solid #e2e8f0' }}>성별</th>
-                      <th style={{ padding: '10px', borderBottom: '1px solid #e2e8f0' }}>지역</th>
-                      <th style={{ padding: '10px', borderBottom: '1px solid #e2e8f0' }}>실종일</th>
-                      <th style={{ padding: '10px', borderBottom: '1px solid #e2e8f0' }}>출처</th>
+                    <tr className="c-admin-surface-1239c211" >
+                      <th className="c-admin-surface-d032e8d9" >이름</th>
+                      <th className="c-admin-surface-d032e8d9" >상태</th>
+                      <th className="c-admin-surface-d032e8d9" >유형</th>
+                      <th className="c-admin-surface-d032e8d9" >성별</th>
+                      <th className="c-admin-surface-d032e8d9" >지역</th>
+                      <th className="c-admin-surface-d032e8d9" >실종일</th>
+                      <th className="c-admin-surface-d032e8d9" >출처</th>
                     </tr>
                   </thead>
                   <tbody>
                     {summary.recent.map((item) => (
-                      <tr key={item.id} style={{ borderBottom: '1px solid #e2e8f0' }}>
-                        <td style={{ padding: '8px 10px', fontWeight: 600, color: '#1f2937' }}>{item.maskedName}</td>
-                        <td style={{ padding: '8px 10px', color: '#475569' }}>{item.status}</td>
-                        <td style={{ padding: '8px 10px', color: '#475569' }}>{item.type}</td>
-                        <td style={{ padding: '8px 10px', color: '#475569' }}>{item.gender}</td>
-                        <td style={{ padding: '8px 10px', color: '#475569' }}>{item.region}</td>
-                        <td style={{ padding: '8px 10px', color: '#475569' }}>
+                      <tr key={item.id} className="c-admin-surface-df44e9f8" >
+                        <td className="c-admin-surface-836e7254" >{item.maskedName}</td>
+                        <td className="c-admin-surface-c409eba4" >{item.status}</td>
+                        <td className="c-admin-surface-c409eba4" >{item.type}</td>
+                        <td className="c-admin-surface-c409eba4" >{item.gender}</td>
+                        <td className="c-admin-surface-c409eba4" >{item.region}</td>
+                        <td className="c-admin-surface-c409eba4" >
                           {item.missingDate ? item.missingDate : '-'}
                         </td>
-                        <td style={{ padding: '8px 10px', color: '#475569' }}>{item.source}</td>
+                        <td className="c-admin-surface-c409eba4" >{item.source}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               ) : (
-                <div style={{ fontSize: '13px', color: '#94a3b8' }}>
+                <div className="c-admin-surface-21ce825a" >
                   최근 등록된 실종자 정보가 없습니다.
                 </div>
               )}
             </SummarySection>
           </div>
         ) : (
-          <div style={{ fontSize: '13px', color: '#94a3b8' }}>
+          <div className="c-admin-surface-21ce825a" >
             리포트 데이터를 불러오지 못했습니다.
           </div>
         )}
       </div>
 
       {/* 헤더 */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+      <div className="c-admin-surface-02a4f40e" >
         <div>
-          <h3 style={{ margin: 0, fontSize: '20px', color: '#2c3e50', fontWeight: 'bold' }}>
+          <h3 className="c-admin-surface-5c8eb771" >
             시스템 통계
           </h3>
-          <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#7f8c8d' }}>
+          <p className="c-admin-surface-f94757e5" >
             실종자 시스템의 전반적인 통계와 트렌드
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
-          <div style={{ display: 'flex', gap: '6px', backgroundColor: 'white', padding: '4px', borderRadius: '8px', border: '1px solid #ddd' }}>
+        <div className="c-admin-surface-4997cd3f" >
+          <div className="c-admin-surface-e9b14db8" >
             <TimeRangeButton
               active={timeRange === 'day'}
               onClick={() => setTimeRange('day')}
@@ -719,18 +645,7 @@ export default function StatisticsTab() {
           </div>
           <button
             onClick={loadStatistics}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 16px',
-              backgroundColor: '#3498db',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '13px'
-            }}
+            className="c-admin-surface-7e8c414f"
           >
             <RefreshCw size={14} />
             새로고침
@@ -739,16 +654,16 @@ export default function StatisticsTab() {
       </div>
 
       {/* 주요 지표 */}
-      <div style={{ marginBottom: '24px' }}>
-        <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#7f8c8d', fontWeight: '600', textTransform: 'uppercase' }}>
+      <div className="c-admin-surface-eb473949" >
+        <h4 className="c-admin-surface-53ad8f19" >
           주요 지표
         </h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+        <div className="c-admin-surface-6945e1e9" >
           <MetricCard
             icon={<FileText size={24} />}
             label="전체 제보"
             value={stats.reports.total}
-            color="#3498db"
+            color="var(--portal-navy-800)"
             trend={stats.reports.todayReports > 0 ? `+${stats.reports.todayReports} 오늘` : undefined}
           />
           <MetricCard
@@ -762,13 +677,13 @@ export default function StatisticsTab() {
             icon={<TrendingUp size={24} />}
             label="활성 제보"
             value={stats.reports.activeReports}
-            color="#27ae60"
+            color="#226344"
           />
           <MetricCard
             icon={<Clock size={24} />}
             label="이번 주 제보"
             value={stats.reports.weekReports}
-            color="#e67e22"
+            color="#8a5200"
           />
           <MetricCard
             icon={<History size={24} />}
@@ -790,57 +705,57 @@ export default function StatisticsTab() {
       </div>
 
       {/* 제보 통계 */}
-      <div style={{ marginBottom: '24px' }}>
-        <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#7f8c8d', fontWeight: '600', textTransform: 'uppercase' }}>
+      <div className="c-admin-surface-eb473949" >
+        <h4 className="c-admin-surface-53ad8f19" >
           제보 상세 통계
         </h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-          <SmallStatCard label="사용자 제보" value={stats.reports.userReports} total={stats.reports.total} color="#3498db" />
-          <SmallStatCard label="API 제보" value={stats.reports.apiReports} total={stats.reports.total} color="#95a5a6" />
-          <SmallStatCard label="해결됨" value={stats.reports.resolvedReports} total={stats.reports.total} color="#27ae60" />
+        <div className="c-admin-surface-35741169" >
+          <SmallStatCard label="사용자 제보" value={stats.reports.userReports} total={stats.reports.total} color="var(--portal-navy-800)" />
+          <SmallStatCard label="API 제보" value={stats.reports.apiReports} total={stats.reports.total} color="var(--portal-slate-500)" />
+          <SmallStatCard label="해결됨" value={stats.reports.resolvedReports} total={stats.reports.total} color="#226344" />
           <SmallStatCard label="이번 달" value={stats.reports.monthReports} total={stats.reports.total} color="#9b59b6" />
         </div>
       </div>
 
       {/* 사용자 통계 */}
-      <div style={{ marginBottom: '24px' }}>
-        <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#7f8c8d', fontWeight: '600', textTransform: 'uppercase' }}>
+      <div className="c-admin-surface-eb473949" >
+        <h4 className="c-admin-surface-53ad8f19" >
           사용자 통계
         </h4>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
-          <SmallStatCard label="활성 사용자" value={stats.users.active} total={stats.users.total} color="#27ae60" />
-          <SmallStatCard label="제보 경험" value={stats.users.withReports} total={stats.users.total} color="#3498db" />
+        <div className="c-admin-surface-6945e1e9" >
+          <SmallStatCard label="활성 사용자" value={stats.users.active} total={stats.users.total} color="#226344" />
+          <SmallStatCard label="제보 경험" value={stats.users.withReports} total={stats.users.total} color="var(--portal-navy-800)" />
           <SmallStatCard label="이번 주 가입" value={stats.users.weekRegistered} total={stats.users.total} color="#9b59b6" />
         </div>
       </div>
 
       {/* 실시간 세션 현황 */}
-      <div style={{ marginBottom: '24px' }}>
-        <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#7f8c8d', fontWeight: '600', textTransform: 'uppercase' }}>
+      <div className="c-admin-surface-eb473949" >
+        <h4 className="c-admin-surface-53ad8f19" >
           실시간 세션 현황
         </h4>
-        <div style={{ backgroundColor: 'white', borderRadius: '8px', padding: '16px', border: '1px solid #e0e0e0', display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ fontSize: '15px', color: '#2c3e50', fontWeight: 600 }}>
+        <div className="c-admin-surface-644f07ba" >
+          <div className="c-admin-surface-a9cd15a2" >
+            <div className="c-admin-surface-7c97979b" >
               현재 {stats.sessions.activeSessions.toLocaleString()}개 세션 활동 중
             </div>
-            <div style={{ fontSize: '12px', color: '#95a5a6', fontWeight: 500 }}>
+            <div className="c-admin-surface-6486326b" >
               로그인 {stats.sessions.activeAuthenticated.toLocaleString()} · 게스트 {stats.sessions.activeGuests.toLocaleString()}
             </div>
-            <div style={{ fontSize: '12px', color: '#95a5a6' }}>
+            <div className="c-admin-surface-7518515b" >
               {stats.sessions.lastUpdated
                 ? `업데이트: ${formatRelativeTime(stats.sessions.lastUpdated)} · ${formatAbsoluteTime(stats.sessions.lastUpdated)}`
                 : '업데이트 정보 없음'}
             </div>
           </div>
 
-          <div style={{ display: 'grid', gap: '12px', maxHeight: '320px', overflowY: 'auto' }}>
+          <div className="c-admin-surface-3d2dc66f" >
             {stats.sessions.liveSessions.length > 0 ? (
-              stats.sessions.liveSessions.map((session) => (
-                <LiveSessionItem key={`${session.sessionId}-${session.userId || 'guest'}`} session={session} />
+              stats.sessions.liveSessions.map((session, index) => (
+                <LiveSessionItem key={index} session={session} />
               ))
             ) : (
-              <div style={{ textAlign: 'center', padding: '24px 12px', color: '#95a5a6', fontSize: '13px', border: '1px dashed #e0e0e0', borderRadius: '8px', backgroundColor: '#fafafa' }}>
+              <div className="c-admin-surface-6af176a9" >
                 현재 표시할 접속 세션이 없습니다.
               </div>
             )}
@@ -850,13 +765,13 @@ export default function StatisticsTab() {
 
       {/* 지역별 제보 */}
       {stats.locations && stats.locations.length > 0 && (
-        <div style={{ marginBottom: '24px' }}>
-          <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#7f8c8d', fontWeight: '600', textTransform: 'uppercase' }}>
-            <MapPin size={14} style={{ display: 'inline', marginRight: '6px' }} />
+        <div className="c-admin-surface-eb473949" >
+          <h4 className="c-admin-surface-53ad8f19" >
+            <MapPin size={14} className="c-admin-surface-f76629be"  />
             지역별 제보 Top 10
           </h4>
-          <div style={{ backgroundColor: 'white', borderRadius: '8px', padding: '16px', border: '1px solid #e0e0e0' }}>
-            <div style={{ display: 'grid', gap: '10px' }}>
+          <div className="c-admin-surface-abf66bb8" >
+            <div className="c-admin-surface-5f73fd35" >
               {stats.locations.slice(0, 10).map((location, index) => (
                 <LocationBar
                   key={location.name}
@@ -874,12 +789,12 @@ export default function StatisticsTab() {
       {/* 최근 활동 */}
       {stats.recentActivity && stats.recentActivity.length > 0 && (
         <div>
-          <h4 style={{ margin: '0 0 12px 0', fontSize: '14px', color: '#7f8c8d', fontWeight: '600', textTransform: 'uppercase' }}>
-            <Calendar size={14} style={{ display: 'inline', marginRight: '6px' }} />
+          <h4 className="c-admin-surface-53ad8f19" >
+            <Calendar size={14} className="c-admin-surface-f76629be"  />
             최근 활동
           </h4>
-          <div style={{ backgroundColor: 'white', borderRadius: '8px', padding: '16px', border: '1px solid #e0e0e0' }}>
-            <div style={{ display: 'grid', gap: '12px', maxHeight: '300px', overflowY: 'auto' }}>
+          <div className="c-admin-surface-abf66bb8" >
+            <div className="c-admin-surface-06eee2a3" >
               {stats.recentActivity.map((activity, index) => (
                 <ActivityItem key={index} activity={activity} />
               ))}
@@ -901,17 +816,7 @@ function TimeRangeButton({ active, onClick, label }: TimeRangeButtonProps) {
   return (
     <button
       onClick={onClick}
-      style={{
-        padding: '6px 16px',
-        backgroundColor: active ? '#3498db' : 'transparent',
-        color: active ? 'white' : '#7f8c8d',
-        border: 'none',
-        borderRadius: '6px',
-        cursor: 'pointer',
-        fontSize: '13px',
-        fontWeight: active ? '600' : 'normal',
-        transition: 'all 0.2s'
-      }}
+      className="c-admin-surface-911797ae" style={{backgroundColor: active ? 'var(--portal-navy-800)' : 'transparent', color: active ? 'white' : 'var(--portal-slate-500)', fontWeight: active ? '600' : 'normal'}}
     >
       {label}
     </button>
@@ -930,42 +835,29 @@ interface MetricCardProps {
 }
 
 function MetricCard({ icon, label, value, color, trend, helperText, trendColor, trendBackground }: MetricCardProps) {
-  const badgeColor = trendColor || '#27ae60';
+  const badgeColor = trendColor || '#226344';
   const badgeBackground = trendBackground || '#e8f5e9';
 
   return (
-    <div style={{
-      backgroundColor: 'white',
-      padding: '20px',
-      borderRadius: '8px',
-      border: `2px solid ${color}`,
-      boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '12px' }}>
+    <div className="c-admin-surface-01f4e74b" style={{border: `2px solid ${color}`}}>
+      <div className="c-admin-surface-38ebd57f" >
         <div style={{ color }}>
           {icon}
         </div>
         {trend && (
-          <span style={{
-            fontSize: '11px',
-            padding: '3px 8px',
-            backgroundColor: badgeBackground,
-            color: badgeColor,
-            borderRadius: '12px',
-            fontWeight: 'bold'
-          }}>
+          <span className="c-admin-surface-492687c5" style={{backgroundColor: badgeBackground, color: badgeColor}}>
             {trend}
           </span>
         )}
       </div>
-      <p style={{ margin: '0 0 4px 0', fontSize: '13px', color: '#7f8c8d', fontWeight: '500' }}>
+      <p className="c-admin-surface-5d0ad6ea" >
         {label}
       </p>
-      <p style={{ margin: 0, fontSize: '32px', color, fontWeight: 'bold' }}>
+      <p className="c-admin-surface-e630115b" style={{color}}>
         {value.toLocaleString()}
       </p>
       {helperText && (
-        <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#7f8c8d', fontWeight: 500 }}>
+        <p className="c-admin-surface-1f348da4" >
           {helperText}
         </p>
       )}
@@ -984,31 +876,20 @@ function SmallStatCard({ label, value, total, color }: SmallStatCardProps) {
   const percentage = total > 0 ? Math.round((value / total) * 100) : 0;
 
   return (
-    <div style={{
-      backgroundColor: 'white',
-      padding: '16px',
-      borderRadius: '8px',
-      border: '1px solid #e0e0e0',
-      boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
-    }}>
-      <p style={{ margin: '0 0 8px 0', fontSize: '12px', color: '#7f8c8d' }}>
+    <div className="c-admin-surface-01acc7b1" >
+      <p className="c-admin-surface-d02f07db" >
         {label}
       </p>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '8px' }}>
-        <span style={{ fontSize: '24px', color, fontWeight: 'bold' }}>
+      <div className="c-admin-surface-e7bd1e85" >
+        <span className="c-admin-surface-470a4db1" style={{color}}>
           {value.toLocaleString()}
         </span>
-        <span style={{ fontSize: '13px', color: '#95a5a6' }}>
+        <span className="c-admin-surface-7518515b" >
           ({percentage}%)
         </span>
       </div>
-      <div style={{ height: '4px', backgroundColor: '#f0f0f0', borderRadius: '2px', overflow: 'hidden' }}>
-        <div style={{
-          height: '100%',
-          width: `${percentage}%`,
-          backgroundColor: color,
-          transition: 'width 0.3s'
-        }} />
+      <div className="c-admin-surface-16e075e9" >
+        <div className="c-admin-surface-c826f261" style={{width: `${percentage}%`, backgroundColor: color}} />
       </div>
     </div>
   );
@@ -1023,42 +904,26 @@ interface LocationBarProps {
 
 function LocationBar({ rank, name, count, maxCount }: LocationBarProps) {
   const percentage = (count / maxCount) * 100;
-  const colors = ['#e74c3c', '#e67e22', '#f39c12', '#3498db', '#9b59b6'];
+  const colors = ['#b42318', '#8a5200', '#8a5200', 'var(--portal-navy-800)', '#9b59b6'];
   const color = rank <= 3 ? colors[rank - 1] : colors[4];
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <span style={{
-            display: 'inline-block',
-            width: '24px',
-            height: '24px',
-            backgroundColor: rank <= 3 ? color : '#95a5a6',
-            color: 'white',
-            borderRadius: '50%',
-            textAlign: 'center',
-            lineHeight: '24px',
-            fontSize: '12px',
-            fontWeight: 'bold'
-          }}>
+      <div className="c-admin-surface-902e6d9b" >
+        <div className="c-admin-surface-ca8dfae5" >
+          <span className="c-admin-surface-6d774df9" style={{backgroundColor: rank <= 3 ? color : 'var(--portal-slate-500)'}}>
             {rank}
           </span>
-          <span style={{ fontSize: '13px', color: '#2c3e50', fontWeight: '500' }}>
+          <span className="c-admin-surface-082f3c75" >
             {name}
           </span>
         </div>
-        <span style={{ fontSize: '13px', color: '#7f8c8d', fontWeight: 'bold' }}>
+        <span className="c-admin-surface-2269fc58" >
           {count}건
         </span>
       </div>
-      <div style={{ height: '8px', backgroundColor: '#f0f0f0', borderRadius: '4px', overflow: 'hidden' }}>
-        <div style={{
-          height: '100%',
-          width: `${percentage}%`,
-          backgroundColor: color,
-          transition: 'width 0.3s'
-        }} />
+      <div className="c-admin-surface-8b198199" >
+        <div className="c-admin-surface-c826f261" style={{width: `${percentage}%`, backgroundColor: color}} />
       </div>
     </div>
   );
@@ -1074,26 +939,18 @@ interface ActivityItemProps {
 
 function ActivityItem({ activity }: ActivityItemProps) {
   const icon = activity.type === 'report' ? <FileText size={16} /> : <Users size={16} />;
-  const color = activity.type === 'report' ? '#3498db' : '#9b59b6';
+  const color = activity.type === 'report' ? 'var(--portal-navy-800)' : '#9b59b6';
 
   return (
-    <div style={{
-      display: 'flex',
-      alignItems: 'center',
-      gap: '12px',
-      padding: '10px',
-      backgroundColor: '#fafafa',
-      borderRadius: '6px',
-      borderLeft: `3px solid ${color}`
-    }}>
+    <div className="c-admin-surface-9cc66f66" style={{borderLeft: `3px solid ${color}`}}>
       <div style={{ color }}>
         {icon}
       </div>
-      <div style={{ flex: 1 }}>
-        <p style={{ margin: 0, fontSize: '13px', color: '#2c3e50' }}>
+      <div className="c-admin-surface-634a28be" >
+        <p className="c-admin-surface-91e393e1" >
           {activity.description}
         </p>
-        <p style={{ margin: '2px 0 0 0', fontSize: '11px', color: '#95a5a6' }}>
+        <p className="c-admin-surface-dcc1dabc" >
           {new Date(activity.timestamp).toLocaleString('ko-KR')}
         </p>
       </div>
@@ -1103,22 +960,16 @@ function ActivityItem({ activity }: ActivityItemProps) {
 
 const SummaryCard = ({ label, value, accent }: { label: string; value: number; accent: string }) => (
   <div
-    style={{
-      borderRadius: '10px',
-      backgroundColor: 'white',
-      border: `1px solid ${accent}33`,
-      padding: '14px',
-      boxShadow: '0 1px 3px rgba(15, 23, 42, 0.08)'
-    }}
+    className="c-admin-surface-c4da5343" style={{border: `1px solid ${accent}33`}}
   >
-    <div style={{ fontSize: '12px', color: '#94a3b8', marginBottom: '6px' }}>{label}</div>
-    <div style={{ fontSize: '22px', fontWeight: 'bold', color: accent }}>{value.toLocaleString()}명</div>
+    <div className="c-admin-surface-ebe174db" >{label}</div>
+    <div className="c-admin-surface-698251f4" style={{color: accent}}>{value.toLocaleString()}명</div>
   </div>
 );
 
 const SummarySection = ({ title, children }: { title: string; children: React.ReactNode }) => (
-  <div style={{ backgroundColor: '#f8fafc', borderRadius: '10px', padding: '16px' }}>
-    <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', color: '#1f2937', fontWeight: 700 }}>{title}</h4>
+  <div className="c-admin-surface-c0062ab3" >
+    <h4 className="c-admin-surface-3a3eaf0c" >{title}</h4>
     {children}
   </div>
 );
@@ -1128,53 +979,25 @@ interface LiveSessionItemProps {
 }
 
 function LiveSessionItem({ session }: LiveSessionItemProps) {
-  const identity = session.displayName || session.userEmail || (session.userId ? `사용자 ${session.userId}` : '게스트 세션');
-  const roleLabel = session.userId ? '인증 사용자' : '게스트';
+  const identity = session.authenticated ? '로그인 세션' : '게스트 세션';
   const lastActiveRelative = formatRelativeTime(session.lastActive);
   const lastActiveAbsolute = formatAbsoluteTime(session.lastActive);
   const createdRelative = session.createdAt ? formatRelativeTime(session.createdAt) : null;
 
-  const metaBadges: string[] = [];
-  if (session.platform) {
-    metaBadges.push(`플랫폼: ${session.platform}`);
-  }
-  if (session.userAgent) {
-    metaBadges.push(`브라우저: ${truncateText(session.userAgent, 60)}`);
-  }
-
   return (
-    <div style={{
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '8px',
-      padding: '12px 14px',
-      backgroundColor: '#fafafa',
-      borderRadius: '10px',
-      border: '1px solid #e5e7eb'
-    }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' }}>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-          <span style={{ fontSize: '14px', color: '#2c3e50', fontWeight: 600 }}>{identity}</span>
-          <span style={{ fontSize: '12px', color: '#7f8c8d' }}>
-            {roleLabel} · 세션 ID: {session.sessionId}
-          </span>
-          {session.userId && (
-            <span style={{ fontSize: '12px', color: '#95a5a6' }}>UID: {session.userId}</span>
-          )}
+    <div className="c-admin-surface-2f7161bc" >
+      <div className="c-admin-surface-e5f35718" >
+        <div className="c-admin-surface-bc0172c7" >
+          <span className="c-admin-surface-f843c854" >{identity}</span>
         </div>
-        <div style={{ textAlign: 'right' }}>
-          <span style={{ fontSize: '12px', color: '#27ae60', fontWeight: 600 }}>{lastActiveRelative}</span>
-          <div style={{ fontSize: '11px', color: '#95a5a6' }}>{lastActiveAbsolute}</div>
+        <div className="c-admin-surface-30489cbd" >
+          <span className="c-admin-surface-dfa4bd3c" >{lastActiveRelative}</span>
+          <div className="c-admin-surface-7518515b" >{lastActiveAbsolute}</div>
         </div>
       </div>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '11px', color: '#95a5a6' }}>
+      <div className="c-admin-surface-df002ebf" >
         {createdRelative && <span>시작: {createdRelative}</span>}
-        {metaBadges.map((badge) => (
-          <span key={badge} style={{ backgroundColor: '#f1f5f9', padding: '3px 8px', borderRadius: '999px', color: '#5d6d7e' }}>
-            {badge}
-          </span>
-        ))}
       </div>
     </div>
   );
@@ -1241,12 +1064,4 @@ function formatAbsoluteTime(timestamp: number | null): string {
     hour: '2-digit',
     minute: '2-digit'
   });
-}
-
-function truncateText(value: string, maxLength = 80): string {
-  if (value.length <= maxLength) {
-    return value;
-  }
-
-  return `${value.slice(0, maxLength - 3)}...`;
 }

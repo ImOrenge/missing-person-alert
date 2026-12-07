@@ -75,7 +75,8 @@ const createAuthenticatedClient = async (label, claims = {}) => {
   return { uid, token: await credential.user.getIdToken(true), app, storage };
 };
 
-const waitFor = async (probe, timeoutMs = 15_000) => {
+// Windows emulator cold starts may initialize several background functions before this trigger.
+const waitFor = async (probe, timeoutMs = 60_000) => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     const result = await probe();
@@ -171,8 +172,8 @@ try {
   });
   await adminDb.collection('missingPersons').doc('case-close-flow').update({status: 'found'});
   const closureEvent = await waitFor(async () => {
-    const snapshot = await adminDb.collection('notificationEvents').doc('case-closed-case-close-flow-found').get();
-    return snapshot.exists ? snapshot : null;
+    const snapshot = await adminDb.collection('notificationEvents').where('caseId', '==', 'case-close-flow').get();
+    return snapshot.docs.find(doc => doc.get('type') === 'case_closed') || null;
   });
   assert.deepEqual(closureEvent.data().targetUserIds, ['notification-close-user']);
   const closedSubscription = await waitFor(async () => {
@@ -237,6 +238,7 @@ try {
     occurredAt: new Date(Date.now() - 60_000).toISOString(),
     location: { address: '서울 중구 세종대로 110 인근', lat: 37.5665, lng: 126.9780 },
     description: fullPublicDescription,
+    person: {name: '제보입력 인물', age: 32, gender: 'female', clothing: '노란 모자', characteristics: '짧은 머리', missingDate: '2026-01-01'},
     mediaIds: [mediaId],
     consent: { processing: true, accuracy: true, sensitiveLocation: true },
   };
@@ -362,6 +364,7 @@ try {
 
   const publicReportSnapshot = await adminDb.collection('publicReports').doc(reportId).get();
   const publicReport = publicReportSnapshot.data();
+  assert.deepEqual(publicReport.publicPerson, reportInput.person);
   assert.equal(publicReport.publicDescription, fullPublicDescription);
   assert.equal(publicReport.publicLocationText, reportInput.location.address);
   assert.equal(typeof publicReport.publicGeohash, 'string');
@@ -402,6 +405,9 @@ try {
   const explore = await requestJson('/api/v2/explore/reports?west=124&south=33&east=132&north=39.5&zoom=7');
   assert.equal(explore.response.status, 200);
   const exploredReport = explore.body.items.find((item) => item.id === reportId);
+  assert.deepEqual(exploredReport?.publicPerson, reportInput.person);
+  assert.equal(exploredReport?.media.length, 1);
+  assert.equal(exploredReport?.media[0].url, publicReport.media[0].url);
   assert.equal(exploredReport?.publicDescription, fullPublicDescription);
   assert.equal(exploredReport?.publicLocationText, reportInput.location.address);
   assertNoForbiddenKeys(explore.body);
@@ -467,12 +473,18 @@ try {
   const standaloneExplore = await requestJson('/api/v2/explore/reports?west=124&south=33&east=132&north=39.5&zoom=7');
   const standaloneExploreItem = standaloneExplore.body.items.find((item) => item.id === standaloneReportId);
   assert.equal(standaloneExploreItem?.href, `/map?publicReportId=${standaloneReportId}`);
-  const standaloneSearch = await requestJson('/api/search/query', {
-    method: 'POST',
-    headers: {'content-type': 'application/json'},
-    body: JSON.stringify({q: '독립공개검증', tab: 'reports', limit: 30}),
-  });
-  const standaloneSearchItem = standaloneSearch.body.items.find((item) => item.id === standaloneReportId);
+  // The public search candidate cache refreshes every 60 seconds.
+  const standaloneSearchItem = await waitFor(async () => {
+    const result = await requestJson('/api/search/query', {
+      method: 'POST',
+      headers: {'content-type': 'application/json'},
+      body: JSON.stringify({q: '독립공개검증', tab: 'reports', limit: 30}),
+    });
+    assert.equal(result.response.status, 200);
+    const item = result.body.items.find((candidate) => candidate.id === standaloneReportId);
+    if (!item) await new Promise((resolve) => setTimeout(resolve, 5000));
+    return item;
+  }, 75_000);
   assert.equal(standaloneSearchItem?.href, `/map?publicReportId=${standaloneReportId}`);
   assert.equal(buildNotificationContent({type: 'new_approved_report', reportId: standaloneReportId, regionLabel: standaloneInput.location.address}).link, `/map?publicReportId=${standaloneReportId}`);
 
@@ -543,7 +555,7 @@ try {
   const retentionReportRef = adminDb.collection('sightingReports').doc('retention-flow-1');
   await retentionReportRef.set({
     reportId: 'retention-flow-1', receiptNumber: 'MA-RETENTION-1', ownerUid: owner.uid,
-    exactLocation: reportInput.location, rawText: '보존기간 만료 후 제거할 민감한 원문', mediaIds: [],
+    exactLocation: reportInput.location, rawText: '보존기간 만료 후 제거할 민감한 원문', mediaIds: [], person: reportInput.person,
     status: 'rejected', visibility: 'private', version: 2, purgeAfter: Timestamp.fromMillis(Date.now() - 60_000),
     createdAt: Timestamp.now(), updatedAt: Timestamp.now(),
   });
@@ -557,6 +569,7 @@ try {
   assert.equal(purgedReport.ownerUid, undefined);
   assert.equal(purgedReport.exactLocation, undefined);
   assert.equal(purgedReport.rawText, undefined);
+  assert.equal(purgedReport.person, undefined);
   assert.equal(purgedReport.sensitiveDataAvailable, false);
   assert.equal((await retentionReportRef.collection('private').doc('contact').get()).exists, false);
   assert.equal((await retentionReportRef.collection('additionalInformation').doc('response-1').get()).exists, false);

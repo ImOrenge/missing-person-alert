@@ -1,3 +1,5 @@
+import { AdminSyncStatus } from '../features/sync/OfficialSyncStatus';
+import '../styles/components/admin-surfaces.css';
 import React, { useState } from 'react';
 import { X, Shield, Users, BarChart3, Bell, AlertTriangle, Search } from 'lucide-react';
 import UserManagementTab from './AdminDashboard/UserManagementTab';
@@ -5,6 +7,8 @@ import StatisticsTab from './AdminDashboard/StatisticsTab';
 import AnnouncementsTab from './AdminDashboard/AnnouncementsTab';
 import CommentReportsTab from './AdminDashboard/CommentReportsTab';
 import SeoMetricsTab from '../features/admin/seo/SeoMetricsTab';
+import CommunityNewsAdmin from '../features/community-news/CommunityNewsAdmin';
+import DisplayOperations from '../features/admin/DisplayOperations';
 
 interface Props {
   isOpen: boolean;
@@ -12,7 +16,7 @@ interface Props {
   isPage?: boolean;
 }
 
-type TabType = 'users' | 'statistics' | 'seoMetrics' | 'announcements' | 'commentReports';
+type TabType = 'users' | 'statistics' | 'seoMetrics' | 'announcements' | 'commentReports' | 'communityNews' | 'display';
 
 export default function AdminDashboard({ isOpen, onClose, isPage = false }: Props) {
   const [activeTab, setActiveTab] = useState<TabType>('users');
@@ -37,37 +41,18 @@ export default function AdminDashboard({ isOpen, onClose, isPage = false }: Prop
       onClick={isPage ? undefined : onClose}
     >
       <div
-        style={{
-          backgroundColor: 'white',
-          borderRadius: isPage ? '16px' : '12px',
-          padding: 0,
-          maxWidth: isPage ? 'none' : '1200px',
-          width: '100%',
-          maxHeight: isPage ? undefined : '90vh',
-          overflow: isPage ? 'visible' : 'hidden',
-          boxShadow: isPage ? '0 1px 3px rgba(15,23,42,0.08)' : '0 10px 40px rgba(0,0,0,0.3)',
-          border: isPage ? '1px solid #e2e8f0' : undefined,
-          display: 'flex',
-          flexDirection: 'column'
-        }}
+        className="c-admin-dashboard c-admin-surface-de976247" style={{ maxWidth: isPage ? 'none' : '1200px', maxHeight: isPage ? undefined : '90vh', overflow: isPage ? 'visible' : 'hidden',  border: isPage ? '1px solid #e2e8f0' : undefined}}
         onClick={(e) => e.stopPropagation()}
       >
         {/* 헤더 */}
-        <div style={{
-          padding: '24px 30px',
-          borderBottom: '2px solid #e0e0e0',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          backgroundColor: '#f8f9fa'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-            <Shield size={32} color="#e74c3c" />
+        <div className="c-admin-surface-f93fbb39" >
+          <div className="c-admin-surface-b264e9d1" >
+            <Shield size={32} color="#b42318" />
             <div>
-              <h2 style={{ margin: 0, fontSize: '26px', color: '#2c3e50', fontWeight: 'bold' }}>
+              <h2 className="c-admin-surface-80c4d817" >
                 관리자 대시보드
               </h2>
-              <p style={{ margin: '4px 0 0 0', fontSize: '13px', color: '#7f8c8d' }}>
+              <p className="c-admin-surface-f94757e5" >
                 실종자 시스템 관리 콘솔
               </p>
             </div>
@@ -75,17 +60,9 @@ export default function AdminDashboard({ isOpen, onClose, isPage = false }: Prop
           <button
             type="button"
             aria-label="관리자 대시보드 닫기"
+            hidden={isPage}
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '28px',
-              cursor: 'pointer',
-              color: '#95a5a6',
-              padding: '8px',
-              borderRadius: '8px',
-              transition: 'all 0.2s'
-            }}
+            className="c-admin-surface-35b777fd"
             onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f0f0f0'}
             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
           >
@@ -93,15 +70,10 @@ export default function AdminDashboard({ isOpen, onClose, isPage = false }: Prop
           </button>
         </div>
 
+        <AdminSyncStatus />
+
         {/* 탭 네비게이션 */}
-        <div role="tablist" aria-label="관리자 대시보드 메뉴" style={{
-          display: 'flex',
-          gap: '4px',
-          padding: '20px 30px 0 30px',
-          backgroundColor: '#ffffff',
-          borderBottom: '1px solid #e0e0e0',
-          overflowX: 'auto'
-        }}>
+        <div role="tablist" aria-label="관리자 대시보드 메뉴" className="c-admin-surface-e2f066ce" >
           <TabButton
             tabId="users"
             active={activeTab === 'users'}
@@ -137,6 +109,10 @@ export default function AdminDashboard({ isOpen, onClose, isPage = false }: Prop
             icon={<AlertTriangle size={18} />}
             label="댓글 신고"
           />
+          <TabButton tabId="communityNews" active={activeTab === 'communityNews'}
+            onClick={() => setActiveTab('communityNews')} icon={<Search size={18} />} label="커뮤니티 소식" />
+          <TabButton tabId="display" active={activeTab === 'display'}
+            onClick={() => setActiveTab('display')} icon={<Shield size={18} />} label="외부 게시 관리" />
         </div>
 
         {/* 탭 콘텐츠 */}
@@ -144,18 +120,15 @@ export default function AdminDashboard({ isOpen, onClose, isPage = false }: Prop
           id={`admin-panel-${activeTab}`}
           role="tabpanel"
           aria-labelledby={`admin-tab-${activeTab}`}
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            padding: '20px 30px 30px 30px',
-            backgroundColor: '#fafafa'
-          }}
+          className="c-admin-surface-37caf3da"
         >
           {activeTab === 'users' && <UserManagementTab />}
           {activeTab === 'statistics' && <StatisticsTab />}
           {activeTab === 'seoMetrics' && <SeoMetricsTab />}
           {activeTab === 'announcements' && <AnnouncementsTab />}
           {activeTab === 'commentReports' && <CommentReportsTab />}
+          {activeTab === 'communityNews' && <CommunityNewsAdmin />}
+          {activeTab === 'display' && <DisplayOperations />}
         </div>
       </div>
     </div>
@@ -179,22 +152,7 @@ function TabButton({ active, onClick, icon, label, tabId }: TabButtonProps) {
       aria-selected={active}
       aria-controls={`admin-panel-${tabId}`}
       onClick={onClick}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        padding: '12px 24px',
-        backgroundColor: active ? '#3498db' : 'transparent',
-        color: active ? 'white' : '#7f8c8d',
-        border: 'none',
-        borderRadius: '8px 8px 0 0',
-        cursor: 'pointer',
-        fontSize: '14px',
-        fontWeight: active ? 'bold' : 'normal',
-        transition: 'all 0.2s',
-        borderBottom: active ? 'none' : '1px solid transparent',
-        flexShrink: 0
-      }}
+      className="c-admin-tab c-admin-surface-2ec54aa3" data-active={active}
       onMouseEnter={(e) => {
         if (!active) {
           e.currentTarget.style.backgroundColor = '#f0f0f0';

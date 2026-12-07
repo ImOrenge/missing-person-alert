@@ -1,3 +1,4 @@
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import React, { useState, useEffect } from 'react';
 import { X, LogIn, Mail, Lock } from 'lucide-react';
 import {
@@ -25,6 +26,9 @@ export const PRIVACY_POLICY = `
 1. 처리하는 개인정보 항목
  - 회원 가입·로그인: 이메일, 비밀번호, 닉네임/이름(필수), 전화번호·프로필 이미지·주소(선택). 비밀번호와 인증 코드는 인증 제공자가 인증 목적으로 처리합니다.
  - 실종 관련 제보: 계정 식별자, 제보 유형·시각, 제보 원문, 정확 위치, 첨부 이미지, 처리 동의 기록, 회신 전화번호·이메일(선택)
+ - 선택한 임시 저장은 이 브라우저에서 별도 암호로 대상·시각·위치·작성 내용을 암호화합니다. 사진 파일, 회신 연락처 입력란, 동의 기록은 임시 저장에서 제외합니다. 마지막 저장 후 24시간이 지나면 복원할 수 없고 다음 접근 시 만료본을 삭제합니다. 직접 삭제하거나 해당 제보를 제출해도 삭제됩니다.
+ - 이 브라우저에 공유·전단지 작업의 사건 번호, 종류, 시각, 사진 포함 여부와 정리 여부를 최대 50건 저장합니다. 90일이 지난 기록은 다음 확인 시 삭제합니다. 공개 상태를 확인할 때 사건 번호를 서버에 보냅니다. 공유 내역에서 기록을 끄거나 삭제할 수 있습니다.
+ - 선택한 지역과 화면 설정, 직접 저장한 검색 조건은 이 브라우저에 남습니다. 저장한 검색 조건에는 직접 입력한 검색어를 포함하지 않습니다.
  - 공개 승인 시: 제출한 제보 본문과 입력한 주소 문구가 축약 없이 공개될 수 있습니다. 지도 좌표는 선택한 안전 반경 안에서 비식별화하며, 회신 연락처·계정 식별자·정확 좌표·암호문은 공개하지 않습니다.
  - 알림: 알림 수신 동의, 관심 사건·지역, 기기 알림 토큰
  - 서비스 이용·보안: 기기/브라우저 정보, 접속 로그, IP, 쿠키·세션 식별자, 오류·보안 이벤트
@@ -42,6 +46,7 @@ export const PRIVACY_POLICY = `
  - 공개 제보 투영본: 사건 종료·공개 취소 시 즉시 비공개 처리하고, 목적 달성 후 삭제합니다.
  - 공식 사건과 연결되지 않은 독립 공개 제보: 공개 승인일부터 90일 후 공개 종료와 민감 원본 파기를 기본값으로 적용합니다. 법적 보존 또는 분쟁 보류가 있으면 별도 검토합니다.
  - 개인정보 접근 감사 로그: 민감 원문 없이 1년
+ - 접속 현황용 임시 세션은 마지막 활동 후 24시간, 기존 개인별 조회 기록은 30일, 사건별 일일 검색 행동 집계는 90일이 지나면 정기 삭제 대상으로 분류합니다. 사건과 연결되지 않은 일별 합계는 유지합니다.
  - 접속·보안 로그: 서비스 설정과 법적 필요 범위에서 최대 6개월
  - 위 30일·90일·1년은 서비스 기본 정책이며 법정 보존기간을 의미하지 않습니다. 별도 법적 의무가 확인되면 그 정보만 분리 보관합니다.
 
@@ -62,6 +67,11 @@ export const PRIVACY_POLICY = `
  - 알림 수신은 설정에서 언제든지 끌 수 있고, 브라우저·기기 알림 권한도 직접 철회할 수 있습니다.
 
 7. 쿠키와 자동 수집 장치
+ - 웹 이용 통계는 자체 서버에서 행동 종류별로 합산합니다. 새 웹 버전은 Firebase Analytics를 초기화하지 않으며 행동 집계 요청에 계정·게스트 ID, 검색어, 현재 페이지 주소나 이전 페이지 주소를 넣지 않습니다.
+ - 홈 관심 지역은 직접 선택한 시·도와 시·군·구를 이 브라우저에 저장하며, 지역별 조회 시 서버에 전달합니다. 정확한 위치 권한은 사용하지 않으며 홈에서 해제하거나 브라우저 저장 데이터를 삭제할 수 있습니다.
+ - 일부 공개 페이지에서는 첫 화면 너비 구간과 로딩·입력 반응·화면 이동 등급을 일별로 합산합니다. 성능 통계에 개별 주소, 계정, 사진, 정확한 너비나 측정값을 저장하지 않습니다. 개인정보 처리방침 화면에서 이 브라우저의 성능 측정을 끌 수 있습니다. 브라우저의 추적 거부 또는 글로벌 개인정보 보호 신호가 켜져 있어도 측정하지 않습니다.
+ - 접속 현황에는 탭별 임시 세션 식별자, 로그인 여부, 활동 시각을 사용합니다. 공개 사건 조회·공유 횟수는 사건별로도 집계될 수 있습니다.
+ - 수색 종료를 확인할 수 없는 오프라인 환경에서는 이전 실종자 명단을 다시 표시하지 않습니다.
  - 로그인 유지, 보안, 서비스 이용 편의를 위해 쿠키·로컬 저장소를 사용할 수 있습니다. 브라우저 설정에서 저장을 제한할 수 있으나 일부 기능이 제한될 수 있습니다.
  - 알림 권한은 이용자의 명시적 동작이 있을 때만 요청합니다.
 
@@ -123,6 +133,10 @@ export default function LoginModal({ isOpen, onClose }: Props) {
       setShowPrivacyPolicy(false);
     }
   }, [isOpen]);
+
+  const fieldPrefix = React.useId();
+  const dialogRef = useDialogFocus(isOpen && !showMFA && !showPhoneAuth, onClose);
+  const mfaDialogRef = useDialogFocus(isOpen && showMFA, () => setShowMFA(false));
 
   if (!isOpen) return null;
 
@@ -386,18 +400,18 @@ export default function LoginModal({ isOpen, onClose }: Props) {
       {/* MFA 인증 모달 */}
       {showMFA && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60] p-4">
-          <div className="bg-white rounded-xl shadow-xl max-w-md w-full p-6">
+          <div ref={mfaDialogRef} role="dialog" aria-modal="true" aria-label="다단계 인증" tabIndex={-1} className="c-dialog bg-white max-w-md w-full p-6">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
                 <Lock className="text-blue-600" />
                 다단계 인증
               </h2>
-              <button
+              <button type="button" aria-label="다단계 인증 닫기"
                 onClick={() => {
                   setShowMFA(false);
                   setMfaCode('');
                 }}
-                className="text-gray-400 hover:text-gray-600"
+                className="text-slate-500 hover:text-gray-600"
               >
                 <X size={24} />
               </button>
@@ -409,16 +423,16 @@ export default function LoginModal({ isOpen, onClose }: Props) {
 
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">
+                <label htmlFor={fieldPrefix + "-mfaCode"} className="block text-sm font-medium text-gray-700 mb-2">
                   인증 코드
                 </label>
-                <input
+                <input id={fieldPrefix + "-mfaCode"}
                   type="text"
                   value={mfaCode}
                   onChange={(e) => setMfaCode(e.target.value.replace(/[^0-9]/g, ''))}
                   placeholder="6자리 인증 코드"
                   maxLength={6}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-center text-2xl tracking-widest"
+                  className="w-full px-4 py-3 border border-gray-300 rounded-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent text-center text-2xl tracking-widest"
                   disabled={loading}
                   autoFocus
                 />
@@ -427,7 +441,7 @@ export default function LoginModal({ isOpen, onClose }: Props) {
               <button
                 onClick={handleMFAVerify}
                 disabled={loading || mfaCode.length !== 6}
-                className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
+                className="w-full bg-blue-600 text-white py-3 rounded-sm font-medium hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed transition-colors"
               >
                 {loading ? '확인 중...' : '인증하기'}
               </button>
@@ -444,7 +458,8 @@ export default function LoginModal({ isOpen, onClose }: Props) {
         onClick={onClose}
       >
         <div
-          className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6"
+          ref={dialogRef} role="dialog" aria-modal="true" aria-label={isSignUp ? "회원가입" : "로그인"} tabIndex={-1}
+          className="c-dialog bg-white max-w-md w-full p-6"
           onClick={(e) => e.stopPropagation()}
         >
         {/* 헤더 */}
@@ -453,9 +468,9 @@ export default function LoginModal({ isOpen, onClose }: Props) {
             <LogIn className="text-red-600" />
             {isSignUp ? '회원가입' : '로그인'}
           </h2>
-          <button
+          <button type="button" aria-label="닫기"
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            className="text-slate-500 hover:text-gray-600 transition-colors"
           >
             <X size={24} />
           </button>
@@ -465,7 +480,7 @@ export default function LoginModal({ isOpen, onClose }: Props) {
         <button
           onClick={handleGoogleLogin}
           disabled={loading}
-          className="w-full mb-4 bg-white border-2 border-gray-300 hover:border-gray-400 text-gray-700 font-semibold py-3 rounded-lg transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+          className="w-full mb-4 bg-white border-2 border-gray-300 hover:border-gray-400 text-gray-700 font-semibold py-3 rounded-sm transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24">
             <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -490,110 +505,110 @@ export default function LoginModal({ isOpen, onClose }: Props) {
           {isSignUp && (
             <>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  이름 <span className="text-red-500">*</span>
+                <label htmlFor={fieldPrefix + "-name"} className="block text-sm font-medium text-gray-700 mb-1">
+                  이름 <span className="text-red-700">*</span>
                 </label>
-                <input
+                <input id={fieldPrefix + "-name"}
                   type="text"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   required
                   disabled={loading}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
                   placeholder="홍길동"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  닉네임 <span className="text-red-500">*</span>
+                <label htmlFor={fieldPrefix + "-nickname"} className="block text-sm font-medium text-gray-700 mb-1">
+                  닉네임 <span className="text-red-700">*</span>
                 </label>
-                <input
+                <input id={fieldPrefix + "-nickname"}
                   type="text"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   required
                   disabled={loading}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
                   placeholder="별명을 입력하세요"
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor={fieldPrefix + "-address"} className="block text-sm font-medium text-gray-700 mb-1">
                   주소
                 </label>
-                <input
+                <input id={fieldPrefix + "-address"}
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
                   disabled={loading}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
                   placeholder="서울특별시 강남구..."
                 />
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
+                <label htmlFor={fieldPrefix + "-phoneNumber"} className="block text-sm font-medium text-gray-700 mb-1">
                   전화번호
                 </label>
-                <input
+                <input id={fieldPrefix + "-phoneNumber"}
                   type="tel"
                   value={phoneNumber}
                   onChange={(e) => setPhoneNumber(e.target.value)}
                   disabled={loading}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
                   placeholder="010-1234-5678"
                 />
-                <p className="mt-1 text-xs text-gray-500">회원가입 후 전화번호 인증이 진행됩니다</p>
+                <p className="mt-1 text-sm text-gray-500">회원가입 후 전화번호 인증이 진행됩니다</p>
               </div>
             </>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              이메일 <span className="text-red-500">*</span>
+            <label htmlFor={fieldPrefix + "-email"} className="block text-sm font-medium text-gray-700 mb-1">
+              이메일 <span className="text-red-700">*</span>
             </label>
-            <input
+            <input id={fieldPrefix + "-email"}
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               disabled={loading}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
+              className="w-full px-4 py-2 border border-gray-300 rounded-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
               placeholder="example@email.com"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">
-              비밀번호 <span className="text-red-500">*</span>
+            <label htmlFor={fieldPrefix + "-password"} className="block text-sm font-medium text-gray-700 mb-1">
+              비밀번호 <span className="text-red-700">*</span>
             </label>
-            <input
+            <input id={fieldPrefix + "-password"}
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
               disabled={loading}
               minLength={6}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
+              className="w-full px-4 py-2 border border-gray-300 rounded-sm focus:ring-2 focus:ring-red-500 focus:border-red-500 outline-none transition-colors disabled:opacity-50"
               placeholder="6자 이상 입력하세요"
             />
           </div>
 
           {isSignUp && (
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                비밀번호 확인 <span className="text-red-500">*</span>
+              <label htmlFor={fieldPrefix + "-passwordConfirm"} className="block text-sm font-medium text-gray-700 mb-1">
+                비밀번호 확인 <span className="text-red-700">*</span>
               </label>
-              <input
+              <input id={fieldPrefix + "-passwordConfirm"}
                 type="password"
                 value={passwordConfirm}
                 onChange={(e) => setPasswordConfirm(e.target.value)}
                 required
                 disabled={loading}
                 minLength={6}
-                className={`w-full px-4 py-2 border rounded-lg focus:ring-2 focus:ring-red-500 outline-none transition-colors disabled:opacity-50 ${
+                className={`w-full px-4 py-2 border rounded-sm focus:ring-2 focus:ring-red-500 outline-none transition-colors disabled:opacity-50 ${
                   passwordConfirm && password !== passwordConfirm
                     ? 'border-red-500'
                     : 'border-gray-300 focus:border-red-500'
@@ -601,13 +616,13 @@ export default function LoginModal({ isOpen, onClose }: Props) {
                 placeholder="비밀번호를 다시 입력하세요"
               />
               {passwordConfirm && password !== passwordConfirm && (
-                <p className="mt-1 text-xs text-red-500">비밀번호가 일치하지 않습니다</p>
+                <p className="mt-1 text-sm text-red-700">비밀번호가 일치하지 않습니다</p>
               )}
             </div>
           )}
 
           {isSignUp && (
-            <div className="space-y-3 bg-gray-50 border border-gray-200 rounded-lg px-4 py-4">
+            <div className="space-y-3 bg-gray-50 border border-gray-200 rounded-sm px-4 py-4">
               <div>
                 <label className="flex items-start gap-3 text-sm text-gray-700">
                   <input
@@ -618,14 +633,14 @@ export default function LoginModal({ isOpen, onClose }: Props) {
                   />
                   <span>
                     <span className="font-semibold text-gray-800">개인정보 처리방침</span>을 확인했고, 수집 및 이용에 동의합니다.
-                    <span className="block text-xs text-gray-500 mt-1">
+                    <span className="block text-sm text-gray-500 mt-1">
                       필수 동의 · 서비스 이용을 위한 기본 정보 수집
                     </span>
                   </span>
                 </label>
                 <button
                   type="button"
-                  className="mt-2 text-xs text-red-600 hover:text-red-700 font-medium underline"
+                  className="mt-2 text-sm text-red-600 hover:text-red-700 font-medium underline"
                   onClick={() => setShowPrivacyPolicy(true)}
                 >
                   개인정보 처리방침 전문 보기
@@ -642,7 +657,7 @@ export default function LoginModal({ isOpen, onClose }: Props) {
                   />
                   <span>
                     <span className="font-semibold text-gray-800">실종자 속보 웹푸시 수신 및 토큰 활용에 동의합니다.</span>
-                    <span className="block text-xs text-gray-500 mt-1">
+                    <span className="block text-sm text-gray-500 mt-1">
                       선택 동의 · 동의 시 실시간 속보 알림을 받으며, 기기 식별용 FCM 토큰이 저장됩니다.
                     </span>
                   </span>
@@ -654,7 +669,7 @@ export default function LoginModal({ isOpen, onClose }: Props) {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 rounded-lg transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+            className="w-full bg-red-600 hover:bg-red-700 text-white font-semibold py-3 rounded-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
           >
             <Mail size={20} />
             {loading ? '처리 중...' : isSignUp ? '다음 (전화번호 인증)' : '로그인'}
@@ -675,12 +690,12 @@ export default function LoginModal({ isOpen, onClose }: Props) {
           </button>
         </div>
 
-        <p className="mt-4 text-xs text-gray-500 text-center">
+        <p className="mt-4 text-sm text-gray-500 text-center">
           로그인하시면 실종자 제보 기록을 관리할 수 있습니다
         </p>
 
         {isSignUp && (
-          <p className="mt-2 text-xs text-yellow-600 text-center font-medium">
+          <p className="mt-2 text-sm text-yellow-600 text-center font-medium">
             ⚠️ 회원가입 시 전화번호 인증이 필요합니다
           </p>
         )}
@@ -718,32 +733,32 @@ export default function LoginModal({ isOpen, onClose }: Props) {
         onClick={() => setShowPrivacyPolicy(false)}
       >
         <div
-          className="bg-white rounded-xl shadow-2xl max-w-2xl w-full p-6"
+          className="bg-white rounded-none  max-w-2xl w-full p-6"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-900">개인정보 처리방침</h3>
-            <button
+            <button type="button" aria-label="개인정보 처리방침 닫기"
               onClick={() => setShowPrivacyPolicy(false)}
-              className="text-gray-400 hover:text-gray-600"
+              className="text-slate-500 hover:text-gray-600"
             >
               <X size={20} />
             </button>
           </div>
-          <div className="max-h-[60vh] overflow-y-auto text-sm text-gray-700 whitespace-pre-wrap leading-relaxed border border-gray-200 rounded-lg px-4 py-3 bg-gray-50">
+          <div className="max-h-[60vh] overflow-y-auto text-sm text-gray-700 whitespace-pre-wrap leading-relaxed border border-gray-200 rounded-sm px-4 py-3 bg-gray-50">
             {PRIVACY_POLICY.trim()}
           </div>
           <div className="mt-4 flex justify-end gap-2">
             <button
               type="button"
-              className="px-4 py-2 text-sm rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100"
+              className="px-4 py-2 text-sm rounded-sm border border-gray-300 text-gray-600 hover:bg-gray-100"
               onClick={() => setShowPrivacyPolicy(false)}
             >
               닫기
             </button>
             <button
               type="button"
-              className="px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700"
+              className="px-4 py-2 text-sm rounded-sm bg-red-600 text-white hover:bg-red-700"
               onClick={() => {
                 setAgreePrivacy(true);
                 setShowPrivacyPolicy(false);

@@ -33,6 +33,8 @@ export interface MissingPerson {
   id: string;
   name: string;
   age: number;
+  currentAge?: number;
+  ageAtMissing?: number;
   gender: string;
   location: {
     lat: number;

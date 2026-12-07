@@ -17,7 +17,7 @@ export default function DashboardSectionSurface({ id, label, moduleId, children,
       data-dashboard-module={moduleId}
       aria-label={label}
       style={style}
-      className={`scroll-mt-32 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm ${className}`}
+      className={`scroll-mt-32 overflow-hidden rounded-none border border-slate-200 bg-white  ${className}`}
     >
       {children}
     </section>

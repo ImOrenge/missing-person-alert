@@ -1,0 +1,38 @@
+name: Verify MissingAlert release
+description: Build and test the exact checkout used for pull requests or production
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          frontend/package-lock.json
+          functions/package-lock.json
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+    - shell: bash
+      run: |
+        set -euo pipefail
+        npm ci
+        npm ci --prefix frontend
+        npm ci --prefix functions
+        npm run seo:check
+        npm run seo:kpi:test
+        node --test scripts/production-release.test.mjs
+        node scripts/production-release.mjs check-targets
+        node --test functions/lib/recaptcha.test.js functions/lib/seoMetrics.test.js functions/lib/share/sharePage.test.js functions/lib/syncHealth.test.js functions/lib/publicationSafety.test.js functions/lib/publicGuides.test.js functions/lib/focusedCollections.test.js functions/lib/search/official-cases.test.js functions/lib/search/unified-search.test.js functions/lib/searchConsole/google.test.js functions/lib/searchConsole/analytics.test.js functions/lib/impact/vitals.test.js scripts/portal-vitals.test.mjs functions/lib/impact/counters.test.js
+        node_modules/.bin/firebase emulators:exec --project demo-missingalert --only firestore,storage "node --test tests/rules/reporting-rules.test.mjs && node --test functions/lib/notifications/closure.test.js && node scripts/check-withdrawal-emulator.cjs && node scripts/check-search-console-emulator.cjs"
+        npm --prefix frontend test -- --watchAll=false --runInBand --runTestsByPath src/features/about/TransparencyPage.test.js src/features/display/Spotlight.test.js src/features/display/BoardPage.test.js src/features/dashboard/HomeRegion.test.js src/utils/casePhoto.test.js src/features/search/SearchPage.test.js src/features/search/OfficialCaseFinder.test.js src/app-routing/route-contract.test.js src/services/commentService.test.ts src/services/conversions.test.js src/services/analyticsPrivacy.test.js src/features/privacy/PrivacyPolicyPage.test.js src/features/sync/OfficialSyncStatus.test.js src/features/admin/seo/SeoMetricsTab.test.tsx src/features/admin/seo/SearchConsolePanel.test.tsx
+    - shell: bash
+      run: |
+        set -euo pipefail
+        for key in REACT_APP_{GOOGLE_MAPS_API_KEY,MAP_ID,API_URL,RECAPTCHA_SITE_KEY,FIREBASE_VAPID_KEY,FIREBASE_API_KEY,FIREBASE_AUTH_DOMAIN,FIREBASE_PROJECT_ID,FIREBASE_STORAGE_BUCKET,FIREBASE_MESSAGING_SENDER_ID,FIREBASE_APP_ID}; do
+          test -n "${!key:-}" || { echo "::error::Missing $key"; exit 1; }
+        done
+        GENERATE_SOURCEMAP=false npm run build --prefix frontend
+        npm run seo:landings

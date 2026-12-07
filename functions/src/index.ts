@@ -1,4 +1,16 @@
+import {publishedFocusPaths, registerFocusedCollections} from "./focusedCollections";
+import {registerSearchConsole} from "./searchConsole/routes";
+import {configuredSite} from "./searchConsole/google";
+import {enqueue as enqueueSearchConsole, jobPath, runJob as runSearchConsole} from "./searchConsole/service";
+export {prunePrivateMetrics} from "./privateMetricsRetention";
+import {registerWithdrawalAudit} from "./withdrawalAudit";
+import {revisionCache} from "./revisionCache";
+import {registerCasePhotos} from "./casePublication";
+import {completeBaseline, monitorSync, publicSyncHealth, registerSyncHealth, SYNC_PATH} from "./syncHealth";
+import {servePublicHome} from "./publicHome";
 import {recaptchaActionForRoute, verifyRecaptcha} from "./recaptcha";
+import {registerCommunityNews} from "./communityNews/routes";
+import {collectCommunityNews} from "./communityNews/service";
 import {onRequest} from "firebase-functions/v2/https";
 import {onSchedule} from "firebase-functions/v2/scheduler";
 import * as logger from "firebase-functions/logger";
@@ -37,6 +49,7 @@ import {
   buildGoneHtml,
   buildPublicSubRegionCandidates,
   buildMissingPersonCollectionHtml,
+  paginateCollection,
   buildMissingPersonHtml,
   buildMissingPersonStatisticsHtml,
   buildMissingPersonsRss,
@@ -55,10 +68,7 @@ import {
   PUBLIC_REGIONS,
   toPublicMissingPerson,
 } from "./missingPersonSeo";
-import {
-  loadReportingFeatureFlags,
-  registerPublicRuntimeConfigRoute,
-} from "./runtimeConfig";
+import {loadUiFeatureFlags, registerPublicRuntimeConfigRoute} from "./runtimeConfig";
 import {registerPublicSearchRoutes} from "./search/routes";
 import {getAlgoliaSearchConfig} from "./search/algolia-runtime";
 import {registerReportRoutesV2} from "./reports/routes";
@@ -68,7 +78,21 @@ import {registerNotificationSubscriptionRoutes} from "./notifications/routes";
 import {registerDashboardPreferenceRoutes} from "./dashboard/routes";
 import {registerBannerRoutes} from "./banners/routes";
 import {registerPublicExploreRoutes} from "./explore/routes";
+import {loadPublicCaseCollaborationPreview, registerCommunityRoutes} from "./community/routes";
 import {
+  findUnsafePublicText,
+  isCommunityKind,
+  isDocumentId,
+  normalizeCommunityTitle,
+  normalizePublicNickname,
+  projectThreads,
+  PublicCaseCollaborationPreview,
+  publicTextErrorMessage,
+  toPublicCommunityPost,
+} from "./community/contracts";
+import {
+  aggregateEvents,
+  isAggregateOnly,
   buildSeoMetricsSummary,
   isSeoEventName,
   normalizeSeoMetricDay,
@@ -80,10 +104,19 @@ import {
   SeoPageGroupName,
   SeoSourceName,
 } from "./seoMetrics";
-import {projectPublicMissingPerson} from "./publicMissingPersons";
+import {summarizeVitals} from "./impact/vitals";
+import {isPublicOfficialMissingPerson, projectPublicMissingPerson} from "./publicMissingPersons";
 import {registerPublicStatisticsRoutes} from "./statistics/routes";
 import {registerPublicImpactRoutes} from "./impact/routes";
 import {registerPublicDataAdminRoutes} from "./publicDataAdminRoutes";
+import {registerDisplayRoutes} from "./display/routes";
+import {registerShareStatus} from "./share/status";
+import {registerBriefingRoutes} from "./briefing/routes";
+import {officialUpdateKind, uniqueOfficialRows} from "./officialSync";
+import {registerDisplayAdmin} from "./displayAdmin";
+import {registerPublicDisasterRoutes} from "./disasters/routes";
+import {syncNepalFloodStatistics} from "./disasters/nepalFlood";
+import {syncChinaXizangFloodStatistics} from "./disasters/chinaXizangFlood";
 export {importPoliceStatistics} from "./statistics/importStatistics";
 export {publishImpactMonth, rejectImpactMonth, updateDataQualityIssue} from "./impact/callables";
 export {renderSharePage} from "./share/renderSharePage";
@@ -292,8 +325,13 @@ app.use(express.json());
 registerPublicRuntimeConfigRoute(app, db);
 registerPublicSearchRoutes(app, db, {getAlgoliaConfig: getAlgoliaSearchConfig});
 registerPublicExploreRoutes(app, db);
+registerCommunityRoutes(app, db);
 registerPublicStatisticsRoutes(app, db);
 registerPublicImpactRoutes(app, db);
+registerPublicDisasterRoutes(app, db);
+registerDisplayRoutes(app, db);
+registerShareStatus(app, db);
+registerBriefingRoutes(app, db);
 
 const SEO_SITEMAP_PAGE_SIZE = 1000;
 const SEO_SITEMAP_MAX_PAGES = 50;
@@ -315,16 +353,19 @@ const recordSeoEvent = async (
   event: SeoEventName,
   caseId: string | null,
   source: SeoSourceName,
-  pageGroup: SeoPageGroupName
+  pageGroup: SeoPageGroupName,
+  region?: string
 ): Promise<void> => {
   const day = seoulDateKey(new Date());
   const totalRef = db.collection("seoMetrics").doc(day);
   const batch = db.batch();
+  const increments = Object.fromEntries(aggregateEvents(event).map((name) => [name, FieldValue.increment(1)]));
   batch.set(totalRef, {
     day,
-    totals: {[event]: FieldValue.increment(1)},
-    sources: {[source]: {[event]: FieldValue.increment(1)}},
-    pageGroups: {[pageGroup]: {[event]: FieldValue.increment(1)}},
+    totals: increments,
+    ...(region ? {regionViews: {[region]: FieldValue.increment(1)}} : {}),
+    sources: {[source]: increments},
+    pageGroups: {[pageGroup]: increments},
     updatedAt: FieldValue.serverTimestamp(),
   }, {merge: true});
   if (caseId) {
@@ -339,33 +380,35 @@ const recordSeoEvent = async (
   await batch.commit();
 };
 
-const SEO_PERSON_CACHE_TTL_MS = 5 * 60 * 1000;
-let seoPersonCache: {expiresAt: number; persons: PublicMissingPerson[]} | null = null;
-let seoPersonCachePromise: Promise<PublicMissingPerson[]> | null = null;
+// Both surfaces use one revision and one scan. Never retain private source documents.
+const cachedPublication = revisionCache(async () => {
+  const snapshot = await db.collection("missingPersons").where("seoVisible", "==", true).get();
+  const visible = snapshot.docs.filter(doc => isSearchIndexableMissingPerson(doc.data()));
+  return {
+    persons: visible.map(doc => toPublicMissingPerson(doc.id, doc.data()))
+      .sort((a, b) => (b.missingDate || "").localeCompare(a.missingDate || "")),
+    api: visible.sort((a, b) => (b.get("updatedAt")?.toMillis?.() || 0) - (a.get("updatedAt")?.toMillis?.() || 0))
+      .map(doc => projectPublicMissingPerson(doc.id, doc.data())!),
+  };
+});
 
-const loadIndexablePersons = async (limit = 5000) => {
-  if (seoPersonCache && seoPersonCache.expiresAt > Date.now()) {
-    return seoPersonCache.persons.slice(0, limit);
-  }
-  if (!seoPersonCachePromise) {
-    seoPersonCachePromise = (async () => {
-      const snapshot = await db.collection("missingPersons").where("seoVisible", "==", true).limit(5000).get();
-      const persons = snapshot.docs
-        .filter((doc) => isSearchIndexableMissingPerson(doc.data()))
-        .map((doc) => toPublicMissingPerson(doc.id, doc.data()))
-        .sort((a, b) => (b.missingDate || "").localeCompare(a.missingDate || ""));
-      seoPersonCache = {expiresAt: Date.now() + SEO_PERSON_CACHE_TTL_MS, persons};
-      return persons;
-    })().finally(() => {
-      seoPersonCachePromise = null;
-    });
-  }
-  return (await seoPersonCachePromise).slice(0, limit);
+const loadPublicSnapshot = async () => {
+  let state: FirebaseFirestore.DocumentData | undefined;
+  const {value, hit} = await cachedPublication(async () => {
+    state = (await db.doc(SYNC_PATH).get()).data();
+    return [state?.lastChangedAt, state?.publicationChangedAt].map(t => t?.toMillis?.() ?? 0).join("/");
+  });
+  const health = publicSyncHealth(state);
+  const checkedAt = health.completeAt ? new Date(health.completeAt) : null;
+  return {...value, hit, checkedAt, health};
 };
+const loadIndexablePersons = async () => (await loadPublicSnapshot()).persons;
+
+app.get("/", servePublicHome(loadPublicSnapshot));
 
 const collectionResponseHeaders = (hasPersons: boolean) => ({
   "Content-Type": "text/html; charset=utf-8",
-  "Cache-Control": "public, max-age=0, s-maxage=300, must-revalidate",
+  "Cache-Control": "private, no-store",
   "X-Robots-Tag": hasPersons ? "index, follow, max-image-preview:large" : "noindex, follow",
 });
 
@@ -389,21 +432,14 @@ const publicSubRegionPath = (candidate: {regionSlug: string; slug: string}) =>
   `/missing/region/${candidate.regionSlug}/${encodeURIComponent(candidate.slug)}`;
 
 app.get("/embed/region/:regionSlug", async (req: Request, res: Response) => {
-  const region = getPublicRegion(req.params.regionSlug || "");
+  const region = req.params.regionSlug === "all" ? {slug: "all", name: "전국"} : getPublicRegion(req.params.regionSlug || "");
   if (!region) return res.status(404).set("X-Robots-Tag", "noindex, nofollow").send(buildGoneHtml());
-  try {
-    const persons = (await loadIndexablePersons()).filter((person) =>
-      getPublicRegionForAddress(person.address)?.slug === region.slug);
-    return res.status(200).set({
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "public, max-age=0, s-maxage=300, must-revalidate",
-      "X-Robots-Tag": "noindex, follow, noarchive",
-      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors *; base-uri 'none'; form-action 'none'",
-    }).send(buildRegionEmbedHtml(region, persons));
-  } catch (error) {
-    logger.error("지역 공개 수색 위젯 생성 실패", {region: region.slug, error});
-    return res.status(503).set({"Retry-After": "300", "X-Robots-Tag": "noindex, nofollow"}).send(buildGoneHtml());
-  }
+  const nonce = crypto.randomBytes(18).toString("base64");
+  return res.set({
+    "Cache-Control": "no-store",
+    "X-Robots-Tag": "noindex, follow, noarchive",
+    "Content-Security-Policy": `default-src 'none'; connect-src 'self'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; frame-ancestors *; base-uri 'none'; form-action 'none'`,
+  }).send(buildRegionEmbedHtml(region, {nonce, feed: req.query.feed, theme: req.query.theme}));
 });
 
 app.get("/guide/:guideSlug", (req: Request, res: Response) => {
@@ -416,21 +452,24 @@ app.get("/guide/:guideSlug", (req: Request, res: Response) => {
   }).send(buildGuideHtml(guide));
 });
 
-app.get("/missing", async (_req: Request, res: Response) => {
+app.get("/missing", async (req: Request, res: Response) => {
   try {
     const allPersons = await loadIndexablePersons();
-    const persons = allPersons.slice(0, SEO_COLLECTION_PAGE_SIZE);
+    const page = paginateCollection(allPersons, req.query.page, SEO_COLLECTION_PAGE_SIZE);
+    if (!page) return res.status(404).set("X-Robots-Tag", "noindex, follow").send('해당 목록 페이지가 없습니다. <a href="/missing">전국 실종자 명단 보기</a>');
     const html = buildMissingPersonCollectionHtml({
-      title: "실종자 검색·조회·찾기 - 최신 실종자 현황",
+      title: "전국 실종자 검색·조회·찾기 및 실종자 명단",
       description: "경찰청 안전Dream에서 현재 공개 수색 중인 최근 실종자를 이름, 지역, 인상착의로 검색하고 사진, 실종 날짜와 실종 발생 지역을 조회하세요.",
       canonicalPath: "/missing",
       eyebrow: "전국 실종자 공개 검색",
       supportingCopy: "경기·강원·충북·충남·전북·전남·경북·경남 8도와 제주, 서울·부산·대구·인천·광주·대전·울산·세종까지 전국 17개 시·도의 최근 실종자와 실종아동·치매환자·장애인 공개 수색 정보를 찾아볼 수 있습니다.",
-      totalCount: allPersons.length,
+      ...page,
       linkSections: [
         {heading: "지역별 실종자 현황", links: allRegionLinks()},
         {heading: "유형별 실종 정보", links: [
           ...allTypeLinks(),
+          {href: "/missing/long-term", label: "장기 실종자 명단"},
+          {href: "/missing/elderly", label: "고령 실종자 명단"},
           {href: "/missing/recent", label: "최근 실종자 현황"},
           {href: "/missing/statistics", label: "현재 공개 수색 정보 통계"},
         ]},
@@ -439,9 +478,8 @@ app.get("/missing", async (_req: Request, res: Response) => {
           label: guide.heading,
         }))},
       ],
-      persons,
     });
-    return res.status(persons.length ? 200 : 404).set(collectionResponseHeaders(persons.length > 0)).send(html);
+    return res.status(200).set(collectionResponseHeaders(page.totalCount > 0)).send(html);
   } catch (error) {
     logger.error("실종자 검색 SEO 페이지 생성 실패", error);
     return res.status(503).set({"Retry-After": "300", "X-Robots-Tag": "noindex, nofollow"}).send(buildGoneHtml());
@@ -453,23 +491,30 @@ app.get("/missing/type/:typeSlug", async (req: Request, res: Response) => {
   if (!missingType) return res.status(404).set("X-Robots-Tag", "noindex, nofollow").send(buildGoneHtml());
   try {
     const allPersons = (await loadIndexablePersons()).filter((person) => missingType.types.includes(person.type));
-    const persons = allPersons.slice(0, SEO_COLLECTION_PAGE_SIZE);
+    const page = paginateCollection(allPersons, req.query.page, SEO_COLLECTION_PAGE_SIZE);
+    if (!page) return res.status(404).set("X-Robots-Tag", "noindex, follow").send('해당 목록 페이지가 없습니다. <a href="/missing">전국 실종자 명단 보기</a>');
     const html = buildMissingPersonCollectionHtml({
       title: missingType.title,
       description: missingType.description,
       canonicalPath: `/missing/type/${missingType.slug}`,
       eyebrow: missingType.eyebrow,
+      listHeading: `${missingType.name} 공개 명단`,
+      countDefinition: missingType.slug === "child"
+        ? "실종 당시 아동으로 분류된 공개 사건입니다. 장기 실종의 경우 당시 나이와 현재 추정 나이를 함께 확인하세요."
+        : `경찰청 안전Dream의 ${missingType.name} 공개 수색 정보입니다. 실종 일자와 발생 지역, 사진과 인상착의를 확인하세요.`,
       supportingCopy: "공식 출처에서 공개 중인 사건만 제공하며 이름, 지역, 실종 날짜와 인상착의를 확인해 수색 정보를 찾을 수 있습니다.",
       relatedLinks: [
         {href: "/missing", label: "전체 실종자 검색·조회"},
         {href: "/missing/recent", label: "최근 실종자 현황"},
         {href: "/missing/statistics", label: "현재 공개 수색 정보 통계"},
+        missingType.slug === "child" ? {href: "/guide/missing-child-response", label: "아동 실종 시 대응 방법"} :
+          missingType.slug === "dementia" ? {href: "/guide/dementia-missing-response", label: "치매환자 실종 시 대응 방법"} :
+            {href: "/guide/missing-report", label: "실종 신고 방법"},
         ...activeRegionLinks(allPersons),
       ],
-      totalCount: allPersons.length,
-      persons,
+      ...page,
     });
-    return res.status(200).set(collectionResponseHeaders(persons.length > 0)).send(html);
+    return res.status(200).set(collectionResponseHeaders(page.totalCount > 0)).send(html);
   } catch (error) {
     logger.error("대상별 실종자 SEO 페이지 생성 실패", {type: missingType.slug, error});
     return res.status(503).set({"Retry-After": "300", "X-Robots-Tag": "noindex, nofollow"}).send(buildGoneHtml());
@@ -480,16 +525,17 @@ app.get("/missing/today", async (_req: Request, res: Response) => {
   return res.status(301).set({Location: "/missing/recent", "X-Robots-Tag": "noindex, follow"}).send();
 });
 
-app.get("/missing/recent", async (_req: Request, res: Response) => {
+app.get("/missing/recent", async (req: Request, res: Response) => {
   try {
     const allPersons = await loadIndexablePersons();
     const recentPersons = allPersons.filter((person) => isMissingPersonWithinDays(person, 30));
-    const persons = recentPersons.slice(0, SEO_COLLECTION_PAGE_SIZE);
+    const page = paginateCollection(recentPersons, req.query.page, SEO_COLLECTION_PAGE_SIZE);
+    if (!page) return res.status(404).set("X-Robots-Tag", "noindex, follow").send('해당 목록 페이지가 없습니다. <a href="/missing">전국 실종자 명단 보기</a>');
     const today = seoulDateKey(new Date());
     const todayCount = recentPersons.filter((person) => person.missingDate && seoulDateKey(new Date(person.missingDate)) === today).length;
     const weekCount = recentPersons.filter((person) => isMissingPersonWithinDays(person, 7)).length;
     const html = buildMissingPersonCollectionHtml({
-      title: "최근 실종자 현황 | 최근 공개 수색 정보",
+      title: "최근 실종자 현황·오늘 실종자 조회",
       description: "경찰청 안전Dream에서 현재 공개 중인 최근 30일 실종자 정보를 오늘·최근 7일·최근 30일 기준으로 확인하세요.",
       canonicalPath: "/missing/recent",
       eyebrow: "최근 공개 수색 정보",
@@ -502,10 +548,9 @@ app.get("/missing/recent", async (_req: Request, res: Response) => {
           .map((missingType) => ({href: `/missing/type/${missingType.slug}`, label: missingType.name})),
       ],
       listHeading: "최근 30일 공개 실종자",
-      totalCount: recentPersons.length,
-      persons,
+      ...page,
     });
-    return res.status(200).set(collectionResponseHeaders(persons.length > 0)).send(html);
+    return res.status(200).set(collectionResponseHeaders(page.totalCount > 0)).send(html);
   } catch (error) {
     logger.error("최근 실종자 SEO 페이지 생성 실패", error);
     return res.status(503).set({"Retry-After": "300", "X-Robots-Tag": "noindex, nofollow"}).send(buildGoneHtml());
@@ -532,19 +577,22 @@ app.get("/missing/region/:regionSlug/:subRegionSlug", async (req: Request, res: 
     const candidate = candidates.find((item) => item.regionSlug === region.slug && item.slug === requestedSlug);
     if (!candidate) return res.status(404).set("X-Robots-Tag", "noindex, nofollow").send(buildGoneHtml());
     const canonicalPath = publicSubRegionPath(candidate);
+    const page = paginateCollection(candidate.persons, req.query.page, SEO_COLLECTION_PAGE_SIZE);
+    if (!page) return res.status(404).set("X-Robots-Tag", "noindex, follow").send('해당 목록 페이지가 없습니다. <a href="/missing">전국 실종자 명단 보기</a>');
     const html = buildMissingPersonCollectionHtml({
       title: `${candidate.name} 실종자 현황·검색 | ${region.name}`,
       description: `${region.name} ${candidate.name}에서 현재 공개 수색 중인 실종자 정보를 사진, 인상착의, 실종 날짜와 함께 확인하세요.`,
       canonicalPath,
+      district: candidate.name,
       eyebrow: `${region.name} ${candidate.name} 공개 수색 정보`,
-      supportingCopy: `${candidate.name}에서 현재 공개 수색 중인 실종 정보는 ${candidate.persons.length}건입니다. 현재 활성 공식 사건이 3건 이상인 하위 지역만 파일럿 검색 페이지로 제공합니다.`,
+      supportingCopy: `${candidate.name}에서 현재 공개 수색 중인 실종 정보는 ${candidate.persons.length}건입니다. 공개 수색 정보가 3건 이상인 시·군·구를 별도로 안내합니다.`,
       relatedLinks: [
         {href: `/missing/region/${region.slug}`, label: `${region.name} 전체 실종자 현황`},
         {href: "/missing", label: "전국 실종자 검색·조회"},
         {href: "/missing/recent", label: "최근 실종자 현황"},
       ],
-      totalCount: candidate.persons.length,
-      persons: candidate.persons.slice(0, SEO_COLLECTION_PAGE_SIZE),
+      ...page,
+      region,
     });
     return res.status(200).set(collectionResponseHeaders(true)).send(html);
   } catch (error) {
@@ -560,12 +608,14 @@ app.get("/missing/region/:regionSlug", async (req: Request, res: Response) => {
     const indexablePersons = await loadIndexablePersons();
     const allPersons = indexablePersons.filter((person) =>
       getPublicRegionForAddress(person.address)?.slug === region.slug);
-    const subRegionLinks = buildPublicSubRegionCandidates(indexablePersons)
+    const subRegionLinks = buildPublicSubRegionCandidates(allPersons)
       .filter((candidate) => candidate.regionSlug === region.slug)
       .map((candidate) => ({href: publicSubRegionPath(candidate), label: `${candidate.name} 실종자 정보 ${candidate.persons.length}건`}));
-    const persons = allPersons.slice(0, SEO_COLLECTION_PAGE_SIZE);
+    const page = paginateCollection(allPersons, req.query.page, SEO_COLLECTION_PAGE_SIZE);
+    if (!page) return res.status(404).set("X-Robots-Tag", "noindex, follow").send('해당 목록 페이지가 없습니다. <a href="/missing">전국 실종자 명단 보기</a>');
     const html = buildMissingPersonCollectionHtml({
-      title: `${region.name} 실종자 현황·검색 - 최신 공개 정보`,
+      region,
+      title: `${region.aliases[region.aliases.length - 1]} 실종자 현황·최근 실종자 조회`,
       description: `${region.name}에서 현재 공개 수색 중인 최근 실종자를 찾고 사진, 인상착의, 실종 날짜와 실종 발생 지역을 조회하세요.`,
       canonicalPath: `/missing/region/${region.slug}`,
       eyebrow: `${region.name} 공개 수색 정보`,
@@ -574,19 +624,19 @@ app.get("/missing/region/:regionSlug", async (req: Request, res: Response) => {
         {href: "/missing", label: "전체 실종자 검색·조회"},
         {href: "/missing/recent", label: "최근 실종자 현황"},
         {href: "/missing/statistics", label: "지역·유형별 공개 현황"},
-        ...PUBLIC_MISSING_TYPES.filter((missingType) => persons.some((person) => missingType.types.includes(person.type)))
-          .map((missingType) => ({href: `/missing/type/${missingType.slug}`, label: missingType.name})),
+        ...allTypeLinks(),
       ],
       linkSections: subRegionLinks.length ? [{heading: `${region.name} 시·군·구 공개 수색 정보`, links: subRegionLinks}] : undefined,
-      totalCount: allPersons.length,
-      persons,
+      ...page,
     });
-    return res.status(200).set(collectionResponseHeaders(persons.length > 0)).send(html);
+    return res.status(200).set(collectionResponseHeaders(page.totalCount > 0)).send(html);
   } catch (error) {
     logger.error("지역 실종자 SEO 페이지 생성 실패", {region: region.slug, error});
     return res.status(503).set({"Retry-After": "300", "X-Robots-Tag": "noindex, nofollow"}).send(buildGoneHtml());
   }
 });
+
+registerFocusedCollections(app, db, loadIndexablePersons, SEO_COLLECTION_PAGE_SIZE);
 
 app.get("/missing/:caseId", async (req: Request, res: Response) => {
   const caseId = req.params.caseId?.trim();
@@ -618,36 +668,26 @@ app.get("/missing/:caseId", async (req: Request, res: Response) => {
         .send(buildGoneHtml());
     }
 
-    const reportingFlags = await loadReportingFeatureFlags(db);
-    const publicReports = reportingFlags.reports_public_timeline_enabled
-      ? (await db.collection("publicReports").where("caseId", "==", caseId).limit(100).get()).docs
-        .map((document) => ({id: document.id, ...document.data()} as Record<string, any>))
-        .filter((report) => report.visibility === "public" && ["approved", "forwarded", "confirmed"].includes(report.status))
-        .map((report) => ({
-          id: String(report.id),
-          reportType: String(report.reportType || "sighting"),
-          occurredAt: String(report.occurredAt || ""),
-          publicDescription: String(report.publicDescription || ""),
-          publicLocationText: String(report.publicLocationText || "지역 비공개"),
-          publicStatus: report.status as "approved" | "forwarded" | "confirmed",
-        }))
-      : [];
     const person = toPublicMissingPerson(snapshot.id, data);
     const region = getPublicRegionForAddress(person.address);
     const relatedPersons = region ? (await loadIndexablePersons())
       .filter((candidate) => candidate.id !== person.id && getPublicRegionForAddress(candidate.address)?.slug === region.slug)
       .slice(0, 3) : [];
+    let collaborationPreview: PublicCaseCollaborationPreview | null = null;
+    try {
+      collaborationPreview = await loadPublicCaseCollaborationPreview(db, caseId, 3);
+    } catch (collaborationError) {
+      logger.warn("실종자 SEO 상세 소통 미리보기 조회 실패", {caseId, error: collaborationError});
+    }
 
     return res
       .status(200)
       .set({
         "Content-Type": "text/html; charset=utf-8",
-        "Cache-Control": reportingFlags.reports_public_timeline_enabled
-          ? "public, max-age=0, s-maxage=30, must-revalidate"
-          : "public, max-age=0, s-maxage=300, must-revalidate",
+        "Cache-Control": "private, no-store",
         "X-Robots-Tag": "index, follow, max-image-preview:large",
       })
-      .send(buildMissingPersonHtml(person, publicReports, relatedPersons));
+      .send(buildMissingPersonHtml(person, [], relatedPersons, collaborationPreview));
   } catch (error) {
     logger.error("실종자 SEO 상세 페이지 생성 실패", {caseId, error});
     return res
@@ -666,7 +706,8 @@ app.post("/api/seo/events", async (req: Request, res: Response) => {
     return res.status(400).json({success: false});
   }
   try {
-    await recordSeoEvent(event, normalizedCaseId, source, pageGroup);
+    const region = event === "region_view" ? getPublicRegion(req.body?.region)?.slug : undefined;
+    await recordSeoEvent(event, isAggregateOnly(event) ? null : normalizedCaseId, source, pageGroup, region);
     return res.status(204).send();
   } catch (error) {
     logger.warn("SEO 전환 이벤트 기록 실패", {event, error});
@@ -677,7 +718,7 @@ app.post("/api/seo/events", async (req: Request, res: Response) => {
 app.get("/sitemap-missing-persons.xml", async (_req: Request, res: Response) => {
   try {
     const count = (await loadIndexablePersons()).length;
-    const pageCount = Math.max(1, Math.min(SEO_SITEMAP_MAX_PAGES, Math.ceil(count / SEO_SITEMAP_PAGE_SIZE)));
+    const pageCount = Math.min(SEO_SITEMAP_MAX_PAGES, Math.ceil(count / SEO_SITEMAP_PAGE_SIZE));
     const paths = Array.from({length: pageCount}, (_, index) => `/sitemaps/public-cases-${index + 1}.xml`);
     paths.push("/sitemaps/missing-collections.xml");
     paths.push("/sitemaps/missing-guides.xml");
@@ -685,7 +726,7 @@ app.get("/sitemap-missing-persons.xml", async (_req: Request, res: Response) => 
       .status(200)
       .set({
         "Content-Type": "application/xml; charset=utf-8",
-        "Cache-Control": "public, max-age=0, s-maxage=900, must-revalidate",
+        "Cache-Control": "private, no-store",
       })
       .send(buildSitemapIndex(paths));
   } catch (error) {
@@ -701,7 +742,7 @@ app.get("/rss.xml", async (_req: Request, res: Response) => {
       (a.updatedAt?.getTime() || new Date(a.missingDate || 0).getTime())).slice(0, 50);
     return res.status(200).set({
       "Content-Type": "application/rss+xml; charset=utf-8",
-      "Cache-Control": "public, max-age=0, s-maxage=300, must-revalidate",
+      "Cache-Control": "private, no-store",
     }).send(buildMissingPersonsRss(persons));
   } catch (error) {
     logger.error("실종자 RSS 생성 실패", error);
@@ -715,17 +756,14 @@ const serveMissingPersonsSitemapPage = async (req: Request, res: Response) => {
     return res.status(404).set("X-Robots-Tag", "noindex").send("Not Found");
   }
   try {
-    const snapshot = await db.collection("missingPersons")
-      .where("seoVisible", "==", true)
-      .orderBy(admin.firestore.FieldPath.documentId())
-      .offset((page - 1) * SEO_SITEMAP_PAGE_SIZE)
-      .limit(SEO_SITEMAP_PAGE_SIZE)
-      .get();
-    const persons = snapshot.docs.filter((doc) => isSearchIndexableMissingPerson(doc.data()))
-      .map((doc) => toPublicMissingPerson(doc.id, doc.data()));
+    // Count and slice the same eligible set so excluded records cannot displace the last page.
+    const start = (page - 1) * SEO_SITEMAP_PAGE_SIZE;
+    const persons = [...await loadIndexablePersons()].sort((a, b) => a.id.localeCompare(b.id))
+      .slice(start, start + SEO_SITEMAP_PAGE_SIZE);
+    if (!persons.length) return res.status(404).set("X-Robots-Tag", "noindex").send("Not Found");
     return res.status(200).set({
       "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, max-age=0, s-maxage=900, must-revalidate",
+      "Cache-Control": "private, no-store",
     }).send(buildMissingPersonsSitemap(persons));
   } catch (error) {
     logger.error("실종자 분할 사이트맵 생성 실패", {page, error});
@@ -750,10 +788,11 @@ app.get("/sitemaps/missing-collections.xml", async (_req: Request, res: Response
     if (persons.length) paths.unshift("/missing");
     if (persons.length) paths.push("/missing/statistics");
     if (recentPersons.length) paths.push("/missing/recent");
+    paths.push(...await publishedFocusPaths(db, persons, seoulDateKey(new Date())));
     buildPublicSubRegionCandidates(persons).forEach((candidate) => paths.push(publicSubRegionPath(candidate)));
     return res.status(200).set({
       "Content-Type": "application/xml; charset=utf-8",
-      "Cache-Control": "public, max-age=0, s-maxage=900, must-revalidate",
+      "Cache-Control": "private, no-store",
     }).send(buildCollectionSitemap(paths));
   } catch (error) {
     logger.error("실종자 컬렉션 사이트맵 생성 실패", error);
@@ -765,7 +804,8 @@ app.get("/sitemaps/missing-guides.xml", (_req: Request, res: Response) => {
   return res.status(200).set({
     "Content-Type": "application/xml; charset=utf-8",
     "Cache-Control": "public, max-age=0, s-maxage=3600, must-revalidate",
-  }).send(buildCollectionSitemap(PUBLIC_GUIDES.map((guide) => `/guide/${guide.slug}`)));
+  }).send(buildCollectionSitemap(PUBLIC_GUIDES.map((guide) => `/guide/${guide.slug}`),
+    Object.fromEntries(PUBLIC_GUIDES.map((guide) => [`/guide/${guide.slug}`, guide.reviewed]))));
 });
 
 const ANONYMOUS_PREFIX = "익명";
@@ -1249,6 +1289,10 @@ const requireAdmin = [
   }
 ];
 
+registerSyncHealth(app, db, requireAdmin);
+registerWithdrawalAudit(app, db, requireAdmin);
+registerSearchConsole(app, db, requireAdmin);
+
 app.get("/api/admin/seo-metrics", requireAdmin, async (req: AuthedRequest, res: Response) => {
   const requestedRange = Number(req.query.range || 28);
   const rangeDays = [7, 28, 90].includes(requestedRange) ? requestedRange : 28;
@@ -1262,10 +1306,11 @@ app.get("/api/admin/seo-metrics", requireAdmin, async (req: AuthedRequest, res: 
       .where(admin.firestore.FieldPath.documentId(), "<=", endDate)
       .orderBy(admin.firestore.FieldPath.documentId(), "asc")
       .get();
-    const rows = snapshot.docs.map((document) => normalizeSeoMetricDay(document.id, document.data()));
+    const rows = snapshot.docs.map((document) => normalizeSeoMetricDay(document.id, document.data(), PUBLIC_REGIONS));
     return res.status(200).set("Cache-Control", "private, no-store").json({
       success: true,
       summary: buildSeoMetricsSummary(rows, rangeDays, startDate, endDate),
+      vitals: summarizeVitals(snapshot.docs.map(doc => doc.data())),
       sourceBuckets: SEO_SOURCE_NAMES,
       pageGroupBuckets: SEO_PAGE_GROUP_NAMES,
       generatedAt: new Date().toISOString(),
@@ -1347,6 +1392,8 @@ registerNotificationSubscriptionRoutes(app, {db, authenticate});
 registerDashboardPreferenceRoutes(app, {db, authenticate});
 registerBannerRoutes(app, {db, authenticate});
 registerPublicDataAdminRoutes(app, {db, authenticate});
+registerDisplayAdmin(app, db, authenticate);
+registerCommunityNews(app, db, requireAdmin);
 
 const buildAnonymousName = () => {
   const random = Math.floor(Math.random() * 900) + 100;
@@ -1359,6 +1406,54 @@ const mapCommentDoc = (doc: FirebaseFirestore.DocumentSnapshot<FirebaseFirestore
     ...data,
     commentId: doc.id,
   };
+};
+
+const isEligiblePublicCommentCase = async (caseId: string): Promise<boolean> => {
+  if (!isDocumentId(caseId)) return false;
+  const snapshot = await db.collection(MISSING_PERSON_COLLECTION).doc(caseId).get();
+  return snapshot.exists && isPublicOfficialMissingPerson(snapshot.data() || {});
+};
+
+const isVisibleComment = async (comment: MissingPersonComment, tx?: FirebaseFirestore.Transaction) => {
+  if (!toPublicCommunityPost(comment)) return false;
+  const read = (ref: FirebaseFirestore.DocumentReference) => tx ? tx.get(ref) : ref.get();
+  if (comment.parentCommentId) {
+    const snapshot = await read(db.collection(COMMENT_COLLECTION).doc(comment.parentCommentId));
+    const parent = snapshot.exists ? toPublicCommunityPost(mapCommentDoc(snapshot)) : null;
+    if (!parent || parent.parentId || parent.caseId !== comment.missingPersonId) return false;
+  }
+  if (comment.standalone === true) return true;
+  const person = await read(db.collection(MISSING_PERSON_COLLECTION).doc(comment.missingPersonId));
+  return person.exists && isPublicOfficialMissingPerson(person.data() || {});
+};
+
+const invalidTitle = "제목은 개인정보나 외부 링크 없이 1~80자로 입력해 주세요";
+
+// The board displays a stored count. Change it once per visibility transition,
+// including automatic moderation and repeated hide/delete requests.
+const updateReplyVisibility = async (
+  tx: FirebaseFirestore.Transaction, comment: MissingPersonComment, hidden: boolean,
+) => {
+  if (!isDocumentId(comment.parentCommentId) || comment.isDeleted || !!comment.isHidden === hidden) return;
+  const ref = db.collection(COMMENT_COLLECTION).doc(comment.parentCommentId);
+  const parent = await tx.get(ref);
+  if (!parent.exists || parent.get("missingPersonId") !== comment.missingPersonId) return;
+  const count = Number(parent.get("replyCount")) || 0;
+  tx.update(ref, {replyCount: Math.max(0, count + (hidden ? -1 : 1))});
+};
+
+const resolveCommentNickname = async (userId: string, isAnonymous: boolean): Promise<string | null> => {
+  if (isAnonymous) return buildAnonymousName();
+  const userSnapshot = await db.collection("users").doc(userId).get();
+  return normalizePublicNickname(userSnapshot.data()?.publicNickname);
+};
+
+const validatePublicCommentContent = (value: unknown): string | null => {
+  if (typeof value !== "string") return "내용은 10자 이상이어야 합니다";
+  const normalized = value.trim();
+  if (normalized.length < 10 || normalized.length > 500) return "내용은 10자 이상 500자 이하여야 합니다";
+  const unsafeReason = findUnsafePublicText(normalized);
+  return unsafeReason ? publicTextErrorMessage(unsafeReason) : null;
 };
 
 const normalizeCommentImageUrls = (value: unknown): string[] => {
@@ -1402,7 +1497,7 @@ const notifyCommentReply = async (parent: MissingPersonComment, reply: MissingPe
         commentId: parent.commentId,
         replyCommentId: reply.commentId,
         missingPersonId: reply.missingPersonId,
-        url: `/?view=community&personId=${encodeURIComponent(reply.missingPersonId)}&commentId=${encodeURIComponent(parent.commentId)}`,
+        url: `/community?${reply.missingPersonId ? `personId=${encodeURIComponent(reply.missingPersonId)}&` : ""}itemId=${encodeURIComponent(reply.commentId)}`,
       },
     });
   } catch (error: any) {
@@ -1534,6 +1629,7 @@ app.get("/api/missing-persons/:caseId/news-search", async (req: Request, res: Re
     }
 
     const caseData = caseSnapshot.data() as Record<string, unknown>;
+    if (!isPublicOfficialMissingPerson(caseData)) return res.status(410).json({success: false});
     const searchPlan = buildCaseNewsSearchPlan(caseData);
     if (!searchPlan) {
       return res.status(422).json({
@@ -1869,99 +1965,27 @@ app.post("/api/auth/data-deletion", async (req: Request, res: Response) => {
 });
 
 const incrementViewHandler = async (req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
   try {
-    const {id} = req.params;
-    const {guestId, userId} = req.body || {};
-
-    if (!id) {
-      return res.status(400).json({error: "실종자 ID가 필요합니다."});
-    }
-
-    const now = Date.now();
-    const safeGuestId = typeof guestId === "string" && guestId.trim().length > 0 ? guestId.trim() : undefined;
-    const safeUserId = typeof userId === "string" && userId.trim().length > 0 ? userId.trim() : undefined;
-    const viewId = safeUserId || safeGuestId || `anonymous_${now}`;
-    const personRef = db.collection(MISSING_PERSON_COLLECTION).doc(id);
-    const viewLogRef = db.collection(VIEW_LOG_COLLECTION).doc(`${id}_${viewId}`);
-
-    const personDoc = await personRef.get();
-    if (!personDoc.exists) {
-      return res.status(404).json({error: "실종자 정보를 찾을 수 없습니다."});
-    }
-
-    const existingLogSnap = await viewLogRef.get();
-    const existingLog = existingLogSnap.data() as {lastViewed?: number | Timestamp} | undefined;
-    const lastViewed = existingLog?.lastViewed instanceof Timestamp
-      ? existingLog.lastViewed.toMillis()
-      : typeof existingLog?.lastViewed === "number"
-        ? existingLog.lastViewed
-        : undefined;
-
-    const oneHourAgo = now - 60 * 60 * 1000;
-    if (existingLogSnap.exists && lastViewed && lastViewed > oneHourAgo) {
-      const personData = personDoc.data() || {};
-      return res.json({
-        viewCount: personData.viewCount || 0,
-        viewStats: personData.viewStats || {total: personData.viewCount || 0},
-        alreadyViewed: true,
-      });
-    }
-
-    const result = await db.runTransaction(async (transaction) => {
-      const freshPersonSnap = await transaction.get(personRef);
-      if (!freshPersonSnap.exists) {
-        throw new Error("실종자 정보를 찾을 수 없습니다.");
-      }
-
-      const freshLogSnap = await transaction.get(viewLogRef);
-      const personData = freshPersonSnap.data() || {};
-      const currentViewCount = personData.viewCount || 0;
-      const currentViewStats = personData.viewStats || {};
-
-      const newViewCount = currentViewCount + 1;
-      const newViewStats = {
-        total: newViewCount,
-        lastViewed: now,
-        uniqueViewers: currentViewStats.uniqueViewers || 0,
-      };
-
-      if (!freshLogSnap.exists) {
-        newViewStats.uniqueViewers += 1;
-      }
-
-      transaction.update(personRef, {
-        viewCount: newViewCount,
-        viewStats: newViewStats,
-        updatedAt: now,
-      });
-
-      const previousViewCount = freshLogSnap.exists ? (freshLogSnap.data()?.viewCount || 0) : 0;
-      transaction.set(viewLogRef, {
-        personId: id,
-        viewerId: viewId,
-        viewerType: safeUserId ? "user" : "guest",
-        lastViewed: now,
-        viewCount: previousViewCount + 1,
-        updatedAt: now,
-      }, {merge: true});
-
-      return {
-        viewCount: newViewCount,
-        viewStats: newViewStats,
-      };
+    const id = req.params.id;
+    if (!id || id.includes("/")) return res.sendStatus(400);
+    const ref = db.collection(MISSING_PERSON_COLLECTION).doc(id);
+    const result = await db.runTransaction(async transaction => {
+      const snapshot = await transaction.get(ref);
+      const person = snapshot.data();
+      if (!person || !isSearchIndexableMissingPerson(person)) return null;
+      // No account, guest or per-view documents. Views must not change the
+      // source modification timestamp used for public freshness and lastmod.
+      const viewCount = (Number(person.viewCount) || 0) + 1;
+      const viewStats = {total: viewCount, lastViewed: Date.now()};
+      transaction.update(ref, {viewCount, viewStats});
+      return {viewCount, viewStats};
     });
-
-    res.json({
-      success: true,
-      viewCount: result.viewCount,
-      viewStats: result.viewStats,
-    });
-  } catch (error: any) {
-    logger.error("조회수 증가 실패", error);
-    res.status(500).json({
-      error: "조회수 증가에 실패했습니다.",
-      details: error?.message || "unknown-error",
-    });
+    if (!result) return res.sendStatus(404);
+    return res.json({success: true, ...result});
+  } catch {
+    logger.error("조회수 증가 실패");
+    return res.sendStatus(500);
   }
 };
 
@@ -1969,6 +1993,7 @@ app.post("/api/views/:id/increment", incrementViewHandler);
 app.post("/views/:id/increment", incrementViewHandler);
 
 const getTopViewsHandler = async (req: Request, res: Response) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const limit = Math.min(parseInt(req.query.limit as string, 10) || 10, 50);
 
@@ -1978,10 +2003,7 @@ const getTopViewsHandler = async (req: Request, res: Response) => {
       .limit(limit)
       .get();
 
-    const persons = snapshot.docs.map((doc) => ({
-      id: doc.id,
-      ...doc.data(),
-    }));
+    const persons = snapshot.docs.map(doc => projectPublicMissingPerson(doc.id, doc.data())).filter(Boolean);
 
     res.json({
       persons,
@@ -2000,6 +2022,7 @@ app.get("/api/views/top", getTopViewsHandler);
 app.get("/views/top", getTopViewsHandler);
 
 const getViewHandler = async (req: Request, res: Response) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const {id} = req.params;
     if (!id) {
@@ -2007,7 +2030,7 @@ const getViewHandler = async (req: Request, res: Response) => {
     }
 
     const personSnap = await db.collection(MISSING_PERSON_COLLECTION).doc(id).get();
-    if (!personSnap.exists) {
+    if (!personSnap.exists || !isPublicOfficialMissingPerson(personSnap.data())) {
       return res.status(404).json({error: "실종자 정보를 찾을 수 없습니다."});
     }
 
@@ -2041,11 +2064,18 @@ app.get("/api/community/feed", async (req: Request, res: Response) => {
     }
 
     const snapshot = await queryRef.limit(size).get();
-    const comments = snapshot.docs
+    const rawComments = snapshot.docs
       .map(mapCommentDoc)
-      .filter((comment) => !comment.isDeleted && !comment.isHidden)
       .filter((comment) => !type || comment.type === type)
       .filter((comment) => !missingPersonId || comment.missingPersonId === missingPersonId);
+    const caseIds = Array.from(new Set(rawComments.map((comment) => comment.missingPersonId).filter(isDocumentId)));
+    const caseSnapshots = caseIds.length > 0
+      ? await db.getAll(...caseIds.map((caseId) => db.collection(MISSING_PERSON_COLLECTION).doc(caseId)))
+      : [];
+    const eligibleCaseIds = new Set(caseSnapshots
+      .filter((document) => document.exists && isPublicOfficialMissingPerson(document.data() || {}))
+      .map((document) => document.id));
+    const comments = projectThreads(rawComments).filter((post) => !post.caseId || eligibleCaseIds.has(post.caseId));
 
     res.json({success: true, count: comments.length, comments});
   } catch (error: any) {
@@ -2061,6 +2091,9 @@ app.get("/api/comments/:missingPersonId", async (req: Request, res: Response) =>
 
     if (!missingPersonId) {
       return res.status(400).json({success: false, error: "missingPersonId가 필요합니다"});
+    }
+    if (!await isEligiblePublicCommentCase(missingPersonId)) {
+      return res.status(404).json({success: false, error: "공개 대상 사건을 찾을 수 없습니다"});
     }
 
     let queryRef = db.collection(COMMENT_COLLECTION)
@@ -2080,15 +2113,18 @@ app.get("/api/comments/:missingPersonId", async (req: Request, res: Response) =>
     queryRef = queryRef.limit(size);
 
     const snapshot = await queryRef.get();
-    const comments = snapshot.docs
-      .map(mapCommentDoc)
-      .filter((comment) => !comment.isDeleted && !comment.isHidden);
+    const comments = projectThreads(snapshot.docs.map(mapCommentDoc));
 
     res.json({success: true, count: comments.length, comments});
   } catch (error: any) {
     logger.error("댓글 조회 실패", error);
     res.status(500).json({success: false, error: "댓글을 불러오지 못했습니다"});
   }
+});
+
+app.param("commentId", (_req, res, next, id) => {
+  if (!isDocumentId(id)) return res.status(404).json({success: false, error: "게시글을 찾을 수 없습니다"});
+  return next();
 });
 
 app.post(
@@ -2098,30 +2134,34 @@ app.post(
   rateLimit((req) => req.user?.uid ?? "anonymous"),
   async (req: AuthedRequest, res: Response) => {
     try {
-      const {missingPersonId, content, type, isAnonymous = false, imageUrls} = req.body || {};
+      const {content, type, isAnonymous = true, imageUrls, title: rawTitle} = req.body || {};
+      const missingPersonId = req.body?.missingPersonId ?? "";
+      if (missingPersonId !== "" && !isDocumentId(missingPersonId)) {
+        return res.status(400).json({success: false, error: "연결할 사건을 확인해 주세요"});
+      }
+      const contentError = validatePublicCommentContent(content);
+      if (contentError) return res.status(400).json({success: false, error: contentError});
+      const commentType = type ?? (missingPersonId ? "support" : "free");
+      if (!isCommunityKind(commentType)) {
+        return res.status(400).json({success: false, error: "글 유형을 확인해 주세요. 목격 정보는 비공개 제보를 이용해 주세요"});
+      }
+      const title = normalizeCommunityTitle(rawTitle);
+      // Older case-specific clients send only a question or support message.
+      const legacy = missingPersonId && ["question", "support"].includes(commentType) && rawTitle === undefined;
+      if (!title && !legacy) return res.status(400).json({success: false, error: invalidTitle});
 
-      if (!missingPersonId || typeof missingPersonId !== "string") {
-        return res.status(400).json({success: false, error: "missingPersonId가 필요합니다"});
+      if (normalizeCommentImageUrls(imageUrls).length > 0) {
+        return res.status(400).json({success: false, error: "공개 소통에는 사진을 첨부할 수 없습니다. 사진은 비공개 제보를 이용해 주세요"});
       }
-      if (!content || typeof content !== "string" || content.trim().length < 10) {
-        return res.status(400).json({success: false, error: "내용은 10자 이상이어야 합니다"});
+      if (missingPersonId && !await isEligiblePublicCommentCase(missingPersonId)) {
+        return res.status(404).json({success: false, error: "공개 대상 사건을 찾을 수 없습니다"});
       }
-      const commentType = (type || "support") as string;
-      if (!["sighting", "question", "support"].includes(commentType)) {
-        return res.status(400).json({success: false, error: "지원하지 않는 댓글 유형입니다"});
-      }
-
-      if (Array.isArray(imageUrls) && imageUrls.length > 3) {
-        return res.status(400).json({success: false, error: "사진은 최대 3장까지 첨부할 수 있습니다"});
-      }
-      const safeImageUrls = normalizeCommentImageUrls(imageUrls);
 
       const userId = req.user?.uid as string;
-      const userRecord = await admin.auth().getUser(userId);
-
-      const nickname = isAnonymous
-        ? buildAnonymousName()
-        : (userRecord.displayName || userRecord.email || userRecord.phoneNumber || buildAnonymousName());
+      const nickname = await resolveCommentNickname(userId, isAnonymous !== false);
+      if (!nickname) {
+        return res.status(400).json({success: false, error: "공개 별명을 먼저 2~20자로 설정하거나 익명으로 작성해 주세요"});
+      }
 
       const now = Timestamp.now();
       const docRef = db.collection(COMMENT_COLLECTION).doc();
@@ -2129,13 +2169,15 @@ app.post(
       const comment: MissingPersonComment = {
         commentId: docRef.id,
         missingPersonId,
+        standalone: !missingPersonId,
+        ...(title ? {title} : {}),
         userId,
         nickname,
-        isAnonymous,
+        isAnonymous: isAnonymous !== false,
         content: content.trim(),
-        type: commentType as any,
+        type: commentType,
         parentCommentId: null,
-        imageUrls: safeImageUrls,
+        imageUrls: [],
         replyCount: 0,
         createdAt: now,
         updatedAt: now,
@@ -2151,7 +2193,7 @@ app.post(
 
       await docRef.set(comment);
 
-      res.status(201).json({success: true, comment});
+      res.status(201).json({success: true, comment: toPublicCommunityPost(comment, {uid: userId})});
     } catch (error: any) {
       logger.error("댓글 작성 실패", error);
       res.status(500).json({success: false, error: "댓글 작성 중 오류가 발생했습니다"});
@@ -2167,14 +2209,11 @@ app.post(
   async (req: AuthedRequest, res: Response) => {
     try {
       const {commentId} = req.params;
-      const {content, isAnonymous = false, imageUrls} = req.body || {};
+      const {content, isAnonymous = true, imageUrls} = req.body || {};
 
-      if (!content || typeof content !== "string" || content.trim().length < 10) {
-        return res.status(400).json({success: false, error: "답글은 10자 이상이어야 합니다"});
-      }
-      if (Array.isArray(imageUrls) && imageUrls.length > 3) {
-        return res.status(400).json({success: false, error: "사진은 최대 3장까지 첨부할 수 있습니다"});
-      }
+      const contentError = validatePublicCommentContent(content);
+      if (contentError) return res.status(400).json({success: false, error: contentError});
+      if (normalizeCommentImageUrls(imageUrls).length > 0) return res.status(400).json({success: false, error: "공개 답글에는 사진을 첨부할 수 없습니다"});
 
       const parentRef = db.collection(COMMENT_COLLECTION).doc(commentId);
       const parentSnap = await parentRef.get();
@@ -2191,22 +2230,21 @@ app.post(
       }
 
       const userId = req.user?.uid as string;
-      const userRecord = await admin.auth().getUser(userId);
-      const nickname = isAnonymous
-        ? buildAnonymousName()
-        : (userRecord.displayName || userRecord.email || userRecord.phoneNumber || buildAnonymousName());
+      const nickname = await resolveCommentNickname(userId, isAnonymous !== false);
+      if (!nickname) return res.status(400).json({success: false, error: "공개 별명을 먼저 설정하거나 익명으로 작성해 주세요"});
       const now = Timestamp.now();
       const replyRef = db.collection(COMMENT_COLLECTION).doc();
       const reply: MissingPersonComment = {
         commentId: replyRef.id,
         missingPersonId: parent.missingPersonId,
+        standalone: parent.standalone === true,
         userId,
         nickname,
-        isAnonymous,
+        isAnonymous: isAnonymous !== false,
         content: content.trim(),
         type: parent.type,
         parentCommentId: parent.commentId,
-        imageUrls: normalizeCommentImageUrls(imageUrls),
+        imageUrls: [],
         replyCount: 0,
         createdAt: now,
         updatedAt: now,
@@ -2224,12 +2262,14 @@ app.post(
         const currentParentSnap = await tx.get(parentRef);
         if (!currentParentSnap.exists) throw new Error("PARENT_NOT_FOUND");
         const currentParent = currentParentSnap.data() as MissingPersonComment;
+        if (currentParent.parentCommentId || currentParent.missingPersonId !== reply.missingPersonId ||
+          !await isVisibleComment(currentParent, tx)) throw new Error("PARENT_NOT_FOUND");
         tx.set(replyRef, reply);
         tx.update(parentRef, {replyCount: (currentParent.replyCount || 0) + 1, updatedAt: now});
       });
 
-      void notifyCommentReply(parent, reply);
-      res.status(201).json({success: true, comment: reply});
+      await notifyCommentReply(parent, reply).catch((error) => logger.warn("답글 알림 저장 실패", error));
+      res.status(201).json({success: true, comment: toPublicCommunityPost(reply, {uid: userId})});
     } catch (error: any) {
       if (error?.message === "PARENT_NOT_FOUND") {
         return res.status(404).json({success: false, error: "원문을 찾을 수 없습니다"});
@@ -2247,11 +2287,12 @@ app.patch(
   async (req: AuthedRequest, res: Response) => {
     try {
       const {commentId} = req.params;
-      const {content} = req.body || {};
+      const {content, title: rawTitle} = req.body || {};
+      const title = normalizeCommunityTitle(rawTitle);
+      if (rawTitle !== undefined && !title) return res.status(400).json({success: false, error: invalidTitle});
 
-      if (!content || typeof content !== "string" || content.trim().length < 10) {
-        return res.status(400).json({success: false, error: "내용은 10자 이상이어야 합니다"});
-      }
+      const contentError = validatePublicCommentContent(content);
+      if (contentError) return res.status(400).json({success: false, error: contentError});
 
       const docRef = db.collection(COMMENT_COLLECTION).doc(commentId);
       const snapshot = await docRef.get();
@@ -2267,14 +2308,17 @@ app.patch(
         return res.status(403).json({success: false, error: "수정 권한이 없습니다"});
       }
 
+      if (title && comment.parentCommentId) return res.status(400).json({success: false, error: "답글에는 제목을 지정할 수 없습니다"});
+      if (!await isVisibleComment(comment)) return res.status(404).json({success: false, error: "게시글을 찾을 수 없습니다"});
       await docRef.update({
+        ...(title ? {title} : {}),
         content: content.trim(),
         updatedAt: Timestamp.now(),
         isEdited: true,
       });
 
       const updatedSnap = await docRef.get();
-      res.json({success: true, comment: mapCommentDoc(updatedSnap as any)});
+      res.json({success: true, comment: toPublicCommunityPost(mapCommentDoc(updatedSnap as any), {uid: req.user?.uid, isAdmin: isAdminUser(req.user)})});
     } catch (error: any) {
       logger.error("댓글 수정 실패", error);
       res.status(500).json({success: false, error: "댓글 수정 중 오류가 발생했습니다"});
@@ -2303,10 +2347,11 @@ app.delete(
         return res.status(403).json({success: false, error: "삭제 권한이 없습니다"});
       }
 
-      await docRef.update({
-        isDeleted: true,
-        isHidden: true,
-        updatedAt: Timestamp.now(),
+      await db.runTransaction(async (tx) => {
+        const current = await tx.get(docRef);
+        if (!current.exists) return;
+        await updateReplyVisibility(tx, mapCommentDoc(current), true);
+        tx.update(docRef, {isDeleted: true, isHidden: true, updatedAt: Timestamp.now()});
       });
 
       res.json({success: true});
@@ -2337,6 +2382,7 @@ app.post(
         }
 
         const comment = snap.data() as MissingPersonComment;
+        if (!await isVisibleComment(comment, tx)) throw new Error("NOT_FOUND");
         const likedSet = new Set(comment.likedBy || []);
         let liked = false;
 
@@ -2386,6 +2432,9 @@ app.post(
       if (!reason || !["spam", "inappropriate", "false", "other"].includes(reason)) {
         return res.status(400).json({success: false, error: "유효한 신고 사유가 필요합니다"});
       }
+      if (typeof description === "string" && description.length > 500) {
+        return res.status(400).json({success: false, error: "신고 설명은 500자 이하여야 합니다"});
+      }
 
       const commentRef = db.collection(COMMENT_COLLECTION).doc(commentId);
       const reportRef = db.collection(REPORT_COLLECTION).doc();
@@ -2397,6 +2446,7 @@ app.post(
         }
 
         const comment = commentSnap.data() as MissingPersonComment;
+        if (!await isVisibleComment(comment, tx)) throw new Error("NOT_FOUND");
         const reportedBy = new Set(comment.reportedBy || []);
         if (reportedBy.has(userId)) {
           throw new Error("ALREADY_REPORTED");
@@ -2411,11 +2461,12 @@ app.post(
           commentId,
           reportedBy: userId,
           reason: reason as CommentReportReason,
-          description: typeof description === "string" ? description : undefined,
+          ...(typeof description === "string" ? {description} : {}),
           createdAt: Timestamp.now(),
           status: "pending",
         };
 
+        await updateReplyVisibility(tx, comment, isHidden);
         tx.set(reportRef, reportDoc);
         tx.update(commentRef, {
           reported: true,
@@ -2441,6 +2492,7 @@ app.post(
 );
 
 app.get("/api/comment-reports", requireAdmin, async (req: AuthedRequest, res: Response) => {
+  res.set("Cache-Control", "private, no-store");
   try {
     const {status = "pending", limit = "100"} = req.query;
     const validStatuses = ["pending", "resolved", "dismissed"];
@@ -2452,10 +2504,25 @@ app.get("/api/comment-reports", requireAdmin, async (req: AuthedRequest, res: Re
       .where("status", "==", status)
       .orderBy("createdAt", "desc") as FirebaseFirestore.Query<FirebaseFirestore.DocumentData>;
 
-    queryRef = queryRef.limit(Math.min(parseInt(limit as string, 10) || 100, 200));
+    queryRef = queryRef.limit(Math.max(1, Math.min(parseInt(limit as string, 10) || 100, 200)));
 
     const snapshot = await queryRef.get();
-    const reports = snapshot.docs.map((doc) => ({reportId: doc.id, ...doc.data()}));
+    const ids = Array.from(new Set(snapshot.docs.map((doc) => doc.get("commentId")).filter(isDocumentId)));
+    const comments = ids.length ? await db.getAll(...ids.map((id) => db.collection(COMMENT_COLLECTION).doc(id))) : [];
+    const byId = new Map(comments.filter((doc) => doc.exists).map((doc) => {
+      const data = mapCommentDoc(doc);
+      return [doc.id, {
+        title: typeof data.title === "string" ? data.title.slice(0, 80) : undefined,
+        content: typeof data.content === "string" ? data.content.slice(0, 500) : "",
+        nickname: data.isAnonymous === false ? normalizePublicNickname(data.nickname) || "익명" : "익명",
+        type: data.type,
+        reportCount: Number(data.reportCount) || 0,
+        isHidden: data.isHidden === true || data.isDeleted === true,
+      }];
+    }));
+    const reports = snapshot.docs.map((doc) => ({
+      ...doc.data(), reportId: doc.id, comment: byId.get(doc.get("commentId")),
+    }));
 
     res.json({success: true, count: reports.length, reports});
   } catch (error: any) {
@@ -2488,19 +2555,16 @@ app.post("/api/comment-reports/:reportId/resolve", requireAdmin, async (req: Aut
     updates.resolvedBy = req.user?.uid || "admin";
 
     await db.runTransaction(async (tx) => {
-      tx.update(reportRef, updates);
-
-      if (hideComment) {
-        tx.update(commentRef, {
-          isHidden: true,
-          updatedAt: Timestamp.now(),
-        });
-      } else if (status === "dismissed") {
-        tx.update(commentRef, {
-          isHidden: false,
-          updatedAt: Timestamp.now(),
-        });
+      if (hideComment || status === "dismissed") {
+        const current = await tx.get(commentRef);
+        if (current.exists) {
+          const comment = mapCommentDoc(current);
+          const hidden = !!hideComment || comment.isDeleted === true;
+          await updateReplyVisibility(tx, comment, hidden);
+          tx.update(commentRef, {isHidden: hidden, updatedAt: Timestamp.now()});
+        }
       }
+      tx.update(reportRef, updates);
     });
 
     res.json({success: true});
@@ -2521,9 +2585,13 @@ app.post("/api/comments/:commentId/moderation", requireAdmin, async (req: Authed
       return res.status(404).json({success: false, error: "댓글을 찾을 수 없습니다"});
     }
 
-    await docRef.update({
-      isHidden: !!isHidden,
-      updatedAt: Timestamp.now(),
+    await db.runTransaction(async (tx) => {
+      const current = await tx.get(docRef);
+      if (!current.exists) return;
+      const comment = mapCommentDoc(current);
+      const hidden = !!isHidden || comment.isDeleted === true;
+      await updateReplyVisibility(tx, comment, hidden);
+      tx.update(docRef, {isHidden: hidden, updatedAt: Timestamp.now()});
     });
 
     res.json({success: true});
@@ -2533,96 +2601,22 @@ app.post("/api/comments/:commentId/moderation", requireAdmin, async (req: Authed
   }
 });
 
-const PUBLIC_MISSING_PERSON_CACHE_TTL_MS = 5 * 60 * 1000;
-let publicMissingPersonCache: {expiresAt: number; persons: Record<string, unknown>[]} | null = null;
-let publicMissingPersonCachePromise: Promise<Record<string, unknown>[]> | null = null;
-
-// CDN과 함수 인스턴스 캐시를 거쳐 공개 실종자 스냅샷을 제공한다.
-app.get("/api/safe182/missing-persons", async (req: Request, res: Response) => {
+app.get("/api/safe182/missing-persons", async (_req: Request, res: Response) => {
+  res.set("Cache-Control", "private, no-store");
   try {
-    const requestedLimit = Number(req.query.limit);
-    const limit = Number.isFinite(requestedLimit) ? Math.min(500, Math.max(1, Math.floor(requestedLimit))) : 500;
-    const now = Date.now();
-    let cacheStatus = "HIT";
-
-    if (!publicMissingPersonCache || publicMissingPersonCache.expiresAt <= now) {
-      cacheStatus = "MISS";
-      if (!publicMissingPersonCachePromise) {
-        publicMissingPersonCachePromise = (async () => {
-          const [snapshot, syncState] = await Promise.all([
-            db.collection("missingPersons").orderBy("updatedAt", "desc").limit(500).get(),
-            db.collection("syncMetadata").doc("safe182MissingPersons").get(),
-          ]);
-          const datasetLastCheckedAt = syncState.data()?.lastCheckedAt;
-          const persons = snapshot.docs
-            .map((document) => projectPublicMissingPerson(document.id, document.data(), datasetLastCheckedAt))
-            .filter((person): person is Record<string, unknown> => person !== null);
-          publicMissingPersonCache = {
-            expiresAt: Date.now() + PUBLIC_MISSING_PERSON_CACHE_TTL_MS,
-            persons,
-          };
-          return persons;
-        })().finally(() => {
-          publicMissingPersonCachePromise = null;
-        });
-      }
-      await publicMissingPersonCachePromise;
-    }
-
-    const persons = publicMissingPersonCache.persons.slice(0, limit);
-    res.set({
-      "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
-      "X-MissingAlert-Data-Cache": cacheStatus,
-    });
-    return res.json({
-      result: "00",
-      msg: "조회 성공",
-      list: persons,
-      totalCount: persons.length,
-    });
-  } catch (error: any) {
-    logger.error("Firestore 조회 오류", error);
-    return res.status(500).set("Cache-Control", "no-store").json({
-      error: "데이터 조회 실패",
-      message: error.message,
-      list: [],
-    });
+    const {api, checkedAt, hit, health} = await loadPublicSnapshot();
+    const persons = api.map(person => checkedAt ? {...person, sourceTrace: {
+      ...(person.sourceTrace as Record<string, unknown>), lastCheckedAt: checkedAt.toISOString(),
+    }} : person);
+    res.set("X-MissingAlert-Data-Cache", hit ? "HIT" : "MISS");
+    return res.json({result: "00", msg: "조회 성공", list: persons, totalCount: persons.length, capped: false, health});
+  } catch {
+    logger.error("공개 실종자 목록 조회 실패");
+    return res.status(503).json({error: "데이터 조회 실패", list: []});
   }
 });
 
-// 안전드림 이미지 프록시
-app.get("/api/safe182/photo/:id", async (req: Request, res: Response) => {
-  try {
-    const {id} = req.params;
-
-    if (!id) {
-      return res.status(400).json({error: "식별코드가 필요합니다"});
-    }
-
-    const axios = require("axios");
-    const response = await axios.get(
-      `https://www.safe182.go.kr/api/lcm/imgView.do?msspsnIdntfccd=${id}`,
-      {
-        responseType: "arraybuffer",
-        headers: {
-          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-        },
-        timeout: 10000,
-      }
-    );
-
-    const contentType = response.headers["content-type"] || "image/jpeg";
-    res.set("Content-Type", contentType);
-    res.set("Cache-Control", "public, max-age=86400");
-    res.send(response.data);
-  } catch (error: any) {
-    logger.error("이미지 로드 실패", error);
-    res.status(404).json({
-      error: "이미지를 찾을 수 없습니다",
-      message: error.message,
-    });
-  }
-});
+registerCasePhotos(app, db);
 
 // Admin endpoints
 app.get("/api/admin/users", requireAdmin, async (req: AuthedRequest, res: Response) => {
@@ -2868,12 +2862,7 @@ app.get("/api/admin/statistics", requireAdmin, async (req: AuthedRequest, res: R
       const isActive = explicitActive ?? inferredActive;
 
       return {
-        sessionId: session.sessionId || doc.id,
-        userId: session.userId ?? null,
-        userEmail: session.userEmail ?? null,
-        displayName: session.displayName ?? null,
-        userAgent: session.userAgent ?? null,
-        platform: session.platform ?? null,
+        authenticated: session.authenticated === true || Boolean(session.userId),
         createdAt,
         updatedAt,
         lastActive,
@@ -2887,8 +2876,8 @@ app.get("/api/admin/statistics", requireAdmin, async (req: AuthedRequest, res: R
       .sort((a, b) => (b.lastActive || 0) - (a.lastActive || 0));
 
     const activeSessionsCount = liveSessions.length;
-    const authenticatedSessionsCount = liveSessions.filter((session) => !!session.userId).length;
-    const guestSessionsCount = liveSessions.filter((session) => !session.userId).length;
+    const authenticatedSessionsCount = liveSessions.filter((session) => session.authenticated).length;
+    const guestSessionsCount = liveSessions.filter((session) => !session.authenticated).length;
     const liveSessionsLimited = liveSessions.slice(0, 25);
 
     res.json({
@@ -3233,6 +3222,11 @@ export const aggregateRegionStatistics = onSchedule({
   }
 });
 
+export const collectCommunityNewsJob = onSchedule({
+  schedule: "every 30 minutes", timeZone: "Asia/Seoul", region: "asia-northeast3",
+  timeoutSeconds: 540, memory: "512MiB", maxInstances: 1,
+}, async () => { await collectCommunityNews(db); });
+
 export const syncNaverNewsJob = onSchedule({
   schedule: "*/30 * * * *",
   timeZone: "Asia/Seoul",
@@ -3264,11 +3258,78 @@ export const cleanupExpiredNaverNewsJob = onSchedule({
   logger.info("NAVER 뉴스 보관 기간 만료 정리 완료", {deleted, quotaDocumentsDeleted});
 });
 
+export const syncNepalFloodStatisticsJob = onSchedule({
+  schedule: "*/15 * * * *",
+  timeZone: "Asia/Kathmandu",
+  region: "asia-northeast3",
+  memory: "256MiB",
+  timeoutSeconds: 300,
+  maxInstances: 1,
+}, async () => {
+  const [flags, bootstrapSnapshot] = await Promise.all([
+    loadUiFeatureFlags(db),
+    db.collection("runtimeConfig").doc("nepalFloodBootstrap").get(),
+  ]);
+  const bootstrapData = bootstrapSnapshot.data();
+  const bootstrapRequestedAt = bootstrapData?.requestedAt?.toDate?.();
+  const bootstrapPending = bootstrapData?.eventId === "nepal-rasuwa-flood-2026"
+    && !bootstrapData?.consumedAt
+    && bootstrapRequestedAt instanceof Date
+    && Date.now() - bootstrapRequestedAt.getTime() < 60 * 60 * 1000;
+  if (!flags.nepal_flood_statistics_enabled && !bootstrapPending) {
+    logger.info("네팔 홍수 통계 동기화 건너뜀", {reason: "feature_flag_disabled"});
+    return;
+  }
+  const [nepalOutcome, chinaXizangOutcome] = await Promise.allSettled([
+    syncNepalFloodStatistics({db, bucket: admin.storage().bucket(), forceRefresh: bootstrapPending}),
+    syncChinaXizangFloodStatistics({db, bucket: admin.storage().bucket(), forceRefresh: bootstrapPending}),
+  ]);
+  const result = nepalOutcome.status === "fulfilled" ? nepalOutcome.value : null;
+  const chinaXizangResult = chinaXizangOutcome.status === "fulfilled" ? chinaXizangOutcome.value : null;
+  if (nepalOutcome.status === "rejected") logger.error("네팔 측 홍수 통계 동기화 실패", {error: nepalOutcome.reason instanceof Error ? nepalOutcome.reason.message : "unknown"});
+  if (chinaXizangOutcome.status === "rejected") logger.error("중국 티베트 측 홍수 통계 동기화 실패", {error: chinaXizangOutcome.reason instanceof Error ? chinaXizangOutcome.reason.message : "unknown"});
+  if (bootstrapPending && (result || chinaXizangResult)) {
+    await bootstrapSnapshot.ref.set({
+      consumedAt: admin.firestore.FieldValue.serverTimestamp(),
+      consumedRunId: result?.runId || chinaXizangResult?.runId,
+    }, {merge: true});
+  }
+  logger.info("중·네팔 국경 홍수 통계 동기화 완료", {nepal: result, chinaXizang: chinaXizangResult});
+  if (!result && !chinaXizangResult) throw new Error("ALL_NEPALESE_AND_CHINA_XIZANG_DISASTER_SYNCS_FAILED");
+});
+
+export const scheduleSearchConsole = onSchedule({
+  schedule: "20 17 * * *", timeZone: "Asia/Seoul", region: "asia-northeast3",
+}, async () => {
+  const site = configuredSite();
+  if (site) await enqueueSearchConsole(db, site);
+});
+
+// Hosting requests have a shorter timeout than a complete three-period import.
+export const syncSearchConsole = onDocumentWritten({
+  document: jobPath, region: "asia-northeast3", timeoutSeconds: 540,
+  memory: "512MiB", maxInstances: 1, concurrency: 1,
+}, async event => {
+  const job = event.data?.after.data();
+  if (job?.phase !== "queued") return;
+  const site = configuredSite();
+  if (!site || job.site !== site) return;
+  const error = await runSearchConsole(db, site, job.id);
+  if (error) logger.warn("Search Console sync incomplete", {code: error});
+});
+
+// Run independently of the importer, after each 9-minute import timeout.
+export const monitorOfficialSync = onSchedule({
+  schedule: "14,29,44,59 * * * *", timeZone: "Asia/Seoul", region: "asia-northeast3",
+}, async () => monitorSync(db, true));
+
 /**
  * 안전드림 API에서 실종자 데이터를 가져와서 Firestore에 저장
  * 30분마다 자동 실행
  */
 export const pollMissingPersonsAPI = onSchedule({
+  maxInstances: 1,
+  concurrency: 1,
   schedule: "*/30 * * * *", // 30분마다 실행
   timeZone: "Asia/Seoul",
   region: "asia-northeast3",
@@ -3278,7 +3339,13 @@ export const pollMissingPersonsAPI = onSchedule({
 }, async () => {
   const runId = `safe182_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`;
   const runRef = db.collection("sync_runs").doc(runId);
+  const syncStateRef = db.doc(SYNC_PATH);
+  let baseline: ReturnType<typeof completeBaseline> | undefined;
+  let received: number | null = null;
+  let reason = "request";
   try {
+    const syncStateSnapshot = await syncStateRef.get();
+    baseline = completeBaseline(syncStateSnapshot.data());
     logger.info("🔍 안전드림 182 API 정기 폴링 시작...");
     await runRef.set({
       type: "safe182_missing_persons",
@@ -3302,6 +3369,7 @@ export const pollMissingPersonsAPI = onSchedule({
     const maxPages = 100;
     let hasMoreData = true;
     let sourceSnapshotComplete = false;
+    let expectedCount: number | null = null;
 
     // 페이지네이션으로 모든 데이터 수집
     while (hasMoreData) {
@@ -3335,13 +3403,15 @@ export const pollMissingPersonsAPI = onSchedule({
       );
 
       if (!response.data || (response.data.result !== "00" && response.data.result !== "true")) {
-        logger.warn("⚠️ API 호출 실패:", response.data?.msg || "알 수 없는 오류");
+        logger.warn("안전드림 API 응답 오류", {page: currentPage});
         break;
       }
 
-      const apiList = response.data.list || [];
+      const apiList = Array.isArray(response.data.list) ? response.data.list : [];
+      if (!Array.isArray(response.data.list)) break;
       const parsedTotalCount = Number(response.data.totalCount);
       const totalCount = Number.isInteger(parsedTotalCount) && parsedTotalCount > 0 ? parsedTotalCount : null;
+      if (totalCount !== null) expectedCount = Math.max(expectedCount || 0, totalCount);
 
       if (apiList.length === 0) {
         logger.info(currentPage === 1 ? "📭 실종자 정보 없음" : `마지막 페이지 도달`);
@@ -3367,16 +3437,14 @@ export const pollMissingPersonsAPI = onSchedule({
       }
     }
 
-    if (allItems.length === 0) {
-      logger.info("수집된 데이터 없음");
-      await runRef.set({
-        status: "success",
-        completedAt: FieldValue.serverTimestamp(),
-        counts: {receivedRows: 0, created: 0, updated: 0, unchanged: 0, closed: 0, failed: 0},
-      }, {merge: true});
-      return;
+    const validated = uniqueOfficialRows(allItems);
+    if (!validated.complete) sourceSnapshotComplete = false;
+    received = validated.rows.length;
+    if (received === 0) {
+      reason = "empty";
+      throw new Error("No usable official records");
     }
-
+    reason = "import";
     logger.info(`📊 총 ${allItems.length}건 수집 완료`);
 
     // 공식 API의 현재 목록을 일괄 반영한다. 검색 노출은 이 동기화에서
@@ -3384,24 +3452,36 @@ export const pollMissingPersonsAPI = onSchedule({
     const db = admin.firestore();
     const missingPersonsRef = db.collection("missingPersons");
     const currentIds = new Set<string>();
-    const transformedItems = allItems.map((item) => {
+    const transformedItems = validated.rows.map((item) => {
       const transformed = transformAPIData(item);
       currentIds.add(transformed.id);
       return transformed;
     });
 
-    const syncStateRef = db.collection("syncMetadata").doc("safe182MissingPersons");
+    if (currentIds.size !== transformedItems.length || (expectedCount !== null && currentIds.size !== expectedCount)) {
+      sourceSnapshotComplete = false;
+    }
+    const outcome = {
+      ...baseline,
+      previousCompleteCount: baseline.lastCompleteCount,
+      lastAttemptAt: FieldValue.serverTimestamp(),
+      lastAttemptCount: currentIds.size,
+      lastOutcome: sourceSnapshotComplete ? "complete" : "partial",
+      lastReason: null,
+      ...(sourceSnapshotComplete ? {lastCompleteAt: FieldValue.serverTimestamp(), lastCompleteCount: currentIds.size} : {}),
+    };
     const snapshotFingerprint = crypto.createHash("sha256").update(JSON.stringify(
       transformedItems
         .map((item) => ({id: item.id, contentFingerprint: item.contentFingerprint}))
         .sort((left, right) => left.id.localeCompare(right.id))
     )).digest("hex");
-    const syncStateSnapshot = sourceSnapshotComplete ? await syncStateRef.get() : null;
     const previousSnapshotFingerprint = syncStateSnapshot?.data()?.snapshotFingerprint;
 
-    if (sourceSnapshotComplete && previousSnapshotFingerprint === snapshotFingerprint) {
+    if (sourceSnapshotComplete && syncStateSnapshot?.data()?.lastSnapshotComplete === true &&
+      previousSnapshotFingerprint === snapshotFingerprint) {
       const unchangedBatch = db.batch();
       unchangedBatch.set(syncStateRef, {
+        ...outcome,
         lastCheckedAt: FieldValue.serverTimestamp(),
         lastSnapshotComplete: true,
         lastCollectedCount: transformedItems.length,
@@ -3433,6 +3513,8 @@ export const pollMissingPersonsAPI = onSchedule({
       });
     }
 
+    // A failed or partial multi-batch import must never renew a previous display lease.
+    await syncStateRef.set({...baseline, lastSnapshotComplete: false}, {merge: true});
     let changedDocumentCount = 0;
     let createdDocumentCount = 0;
     for (let offset = 0; offset < transformedItems.length; offset += 400) {
@@ -3443,13 +3525,18 @@ export const pollMissingPersonsAPI = onSchedule({
       let batchOperationCount = 0;
       for (let index = 0; index < items.length; index++) {
         const item = items[index];
-        const previousFingerprint = existingSnapshots[index]?.data()?.contentFingerprint;
-        const meaningfulChange = !existingSnapshots[index]?.exists || previousFingerprint !== item.contentFingerprint;
-        if (!meaningfulChange) continue;
+        const previous = existingSnapshots[index]?.data();
+        const change = officialUpdateKind(previous, item.contentFingerprint, sourceSnapshotComplete);
+        if (change === "unchanged") continue;
+        const restored = change === "restore";
         if (!existingSnapshots[index]?.exists) createdDocumentCount += 1;
         const previousSourceTrace = existingSnapshots[index]?.data()?.sourceTrace;
         batch.set(refs[index], {
           ...item,
+          // Preserve explicit restrictions across upstream edits.
+          visibility: {...item.visibility, ...previous?.visibility},
+          ...(restored ? {foundReason: FieldValue.delete(), removedFromSourceAt: FieldValue.delete()} :
+            previous ? {status: previous.status ?? item.status, seoVisible: previous.seoVisible ?? item.seoVisible} : {}),
           sourceTrace: {
             ...item.sourceTrace,
             firstIngestedAt: previousSourceTrace?.firstIngestedAt || FieldValue.serverTimestamp(),
@@ -3463,6 +3550,7 @@ export const pollMissingPersonsAPI = onSchedule({
         batchOperationCount += 1;
       }
       if (batchOperationCount > 0) {
+        batch.set(syncStateRef, {publicationChangedAt: FieldValue.serverTimestamp()}, {merge: true});
         await batch.commit();
         changedDocumentCount += batchOperationCount;
       }
@@ -3483,6 +3571,7 @@ export const pollMissingPersonsAPI = onSchedule({
 
     for (let offset = 0; offset < noLongerPublished.length; offset += 200) {
       const batch = db.batch();
+      batch.set(syncStateRef, {publicationChangedAt: FieldValue.serverTimestamp()}, {merge: true});
       for (const doc of noLongerPublished.slice(offset, offset + 200)) {
         batch.update(doc.ref, {
           seoVisible: false,
@@ -3505,6 +3594,7 @@ export const pollMissingPersonsAPI = onSchedule({
     }
 
     await syncStateRef.set({
+      ...outcome,
       lastCheckedAt: FieldValue.serverTimestamp(),
       lastSnapshotComplete: sourceSnapshotComplete,
       lastCollectedCount: transformedItems.length,
@@ -3516,7 +3606,7 @@ export const pollMissingPersonsAPI = onSchedule({
       } : {}),
     }, {merge: true});
     await runRef.set({
-      status: "success",
+      status: sourceSnapshotComplete ? "success" : "partial",
       sourceHash: snapshotFingerprint,
       storagePath: rawStoragePath,
       completedAt: FieldValue.serverTimestamp(),
@@ -3530,17 +3620,31 @@ export const pollMissingPersonsAPI = onSchedule({
       },
       warnings: sourceSnapshotComplete ? [] : ["source_snapshot_incomplete"],
     }, {merge: true});
-    seoPersonCache = null;
-    publicMissingPersonCache = null;
     logger.info(`✅ 폴링 완료: ${changedDocumentCount}건 변경 반영, ${noLongerPublished.length}건 검색 노출 종료 (${transformedItems.length}건 확인)`);
-  } catch (error: any) {
-    logger.error("❌ 안전드림 API 폴링 오류:", error);
-    await runRef.set({
-      status: "failed",
-      completedAt: FieldValue.serverTimestamp(),
-      error: {code: error?.name || "unknown", message: String(error?.message || "unknown").slice(0, 500)},
-    }, {merge: true}).catch(() => undefined);
-    throw error;
+  } catch {
+    // Axios errors include request credentials and response bodies. Keep only
+    // bounded failure categories in Cloud Logging and the operator run ledger.
+    logger.error("official_sync_failed", {reason, received});
+    await Promise.allSettled([
+      syncStateRef.set({
+        ...baseline,
+        lastSnapshotComplete: false,
+        lastOutcome: "failed",
+        lastReason: reason,
+        lastAttemptAt: FieldValue.serverTimestamp(),
+        lastAttemptCount: received,
+        previousCompleteCount: baseline?.lastCompleteCount ?? null,
+        lastRunId: runId,
+      }, {merge: true}),
+      runRef.set({
+        status: "failed", completedAt: FieldValue.serverTimestamp(),
+        error: {code: reason, message: "공식 자료 수집 실패"},
+      }, {merge: true}),
+    ]);
+    throw new Error("Official sync failed: " + reason);
+  } finally {
+    // The independent watchdog retries if the incident store is temporarily down.
+    await monitorSync(db).catch(() => logger.error("official_sync_monitor_failed"));
   }
 });
 
@@ -3548,7 +3652,7 @@ export const pollMissingPersonsAPI = onSchedule({
  * 안전드림 API 데이터를 Firestore 형식으로 변환
  */
 function transformAPIData(apiData: any) {
-  const id = String(apiData.msspsnIdntfccd || `safe182_${apiData.nm}_${apiData.age}`);
+  const id = String(apiData.msspsnIdntfccd);
 
   // 성별 변환
   const gender = apiData.sexdstnDscd === "남자" ? "M" :

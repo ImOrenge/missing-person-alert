@@ -1,7 +1,9 @@
+import {getPublicRegion} from "../missingPersonSeo";
 import * as admin from "firebase-admin";
 import {FieldValue} from "firebase-admin/firestore";
 import {Express, NextFunction, Request, Response} from "express";
 import {loadReportingFeatureFlags} from "../runtimeConfig";
+import {validShareId} from "../share/status";
 
 type AuthedRequest = Request & {user?: admin.auth.DecodedIdToken};
 type Middleware = (req: any, res: Response, next: NextFunction) => unknown;
@@ -13,6 +15,8 @@ const cleanCodes = (value: unknown, max: number): string[] => Array.isArray(valu
   : [];
 
 const MAX_TOKENS_PER_USER = 5;
+const cleanCaseIds = (value: unknown): string[] =>
+  Array.isArray(value) ? [...new Set(value.filter(validShareId))].slice(0, 50) : [];
 const TOKEN_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 30;
 const TOKEN_PATTERN = /^[A-Za-z0-9_:.-]{20,4096}$/;
 const ALLOWED_PLATFORMS = new Set(["ios", "android", "windows", "mac", "linux", "web"]);
@@ -34,6 +38,24 @@ const cleanTokenMap = (value: unknown, nowMs: number): Record<string, admin.fire
   );
 };
 
+// Count only newly enabled provinces, atomically with the subscription change.
+// Repeated saves and transaction retries must not inflate the daily totals.
+export async function saveSubscription(db: admin.firestore.Firestore, uid: string,
+  settings: admin.firestore.DocumentData & {pushEnabled: boolean; regionCodes: string[]}, now = new Date()) {
+  const ref = db.collection("notificationSubscriptions").doc(uid);
+  const day = new Intl.DateTimeFormat("sv-SE", {timeZone: "Asia/Seoul"}).format(now);
+  await db.runTransaction(async tx => {
+    const previous = (await tx.get(ref)).data();
+    const old = previous?.pushEnabled ? cleanCodes(previous.regionCodes, 5) : [];
+    const added = settings.pushEnabled ? cleanCodes(settings.regionCodes, 5)
+      .filter(code => getPublicRegion(code) && !old.includes(code)) : [];
+    tx.set(ref, settings, {merge: true});
+    if (added.length) tx.set(db.doc("seoMetrics/" + day), {
+      day, regionSubscriptions: Object.fromEntries(added.map(code => [code, FieldValue.increment(1)])),
+    }, {merge: true});
+  });
+}
+
 export const registerNotificationSubscriptionRoutes = (app: Express, {db, authenticate}: Dependencies): void => {
   const requireNotifications: Middleware = async (_req, res, next) => {
     try {
@@ -51,7 +73,7 @@ export const registerNotificationSubscriptionRoutes = (app: Express, {db, authen
     const snapshot = await db.collection("notificationSubscriptions").doc(uid).get();
     const data = snapshot.data() || {};
     return res.json({success: true, subscription: {
-      caseIds: cleanCodes(data.caseIds, 50), regionCodes: cleanCodes(data.regionCodes, 5),
+      caseIds: cleanCaseIds(data.caseIds), regionCodes: cleanCodes(data.regionCodes, 5),
       radius: data.radius && typeof data.radius === "object" ? {regionCode: String(data.radius.regionCode || ""), distanceKm: 10} : null,
       pushEnabled: data.pushEnabled === true, quietHours: data.quietHours || {enabled: false, start: "22:00", end: "07:00", allowEmergency: true},
       deliveryReady: process.env.NOTIFICATION_DELIVERY_ENABLED === "true",
@@ -61,7 +83,7 @@ export const registerNotificationSubscriptionRoutes = (app: Express, {db, authen
   app.put("/api/v2/alerts/subscriptions", authenticate, requireNotifications, async (req: AuthedRequest, res: Response) => {
     const uid = req.user?.uid;
     if (!uid) return res.status(401).json({success: false, error: "AUTH_REQUIRED"});
-    const caseIds = cleanCodes(req.body?.caseIds, 50);
+    const caseIds = cleanCaseIds(req.body?.caseIds);
     const regionCodes = cleanCodes(req.body?.regionCodes, 5);
     const radiusRegionCode = typeof req.body?.radius?.regionCode === "string" && /^[a-z0-9_-]{2,40}$/i.test(req.body.radius.regionCode) ? req.body.radius.regionCode : null;
     const quiet = req.body?.quietHours || {};
@@ -72,13 +94,13 @@ export const registerNotificationSubscriptionRoutes = (app: Express, {db, authen
       end: validTime(quiet.end) ? quiet.end : "07:00",
       allowEmergency: quiet.allowEmergency !== false,
     };
-    await db.collection("notificationSubscriptions").doc(uid).set({
+    await saveSubscription(db, uid, {
       userId: uid, caseIds, regionCodes,
       radius: radiusRegionCode ? {regionCode: radiusRegionCode, distanceKm: 10} : null,
       pushEnabled: req.body?.pushEnabled === true,
       quietHours, channel: "fcm", schemaVersion: 1,
       updatedAt: FieldValue.serverTimestamp(),
-    }, {merge: true});
+    });
     return res.json({success: true, deliveryReady: process.env.NOTIFICATION_DELIVERY_ENABLED === "true"});
   });
 

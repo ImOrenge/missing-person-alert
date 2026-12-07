@@ -1,6 +1,7 @@
 import {onObjectFinalized} from "firebase-functions/v2/storage";
 import * as admin from "firebase-admin";
-import {FieldValue} from "firebase-admin/firestore";
+import {FieldValue, Timestamp} from "firebase-admin/firestore";
+import {isSupplementDraft, pendingUpload} from "./supplements";
 import * as path from "path";
 import * as os from "os";
 import * as fs from "fs/promises";
@@ -32,6 +33,18 @@ export const processReportMediaUpload = onObjectFinalized({
   const bucket = admin.storage().bucket(object.bucket);
   const sourceFile = bucket.file(name);
   const mediaRef = db.collection("reportMediaDrafts").doc(draftId).collection("media").doc(mediaId);
+  if (isSupplementDraft(draftId)) {
+    const pending = pendingUpload(db,ownerUid,draftId,mediaId);
+    const process = await db.runTransaction(async tx => {
+      const [media,upload] = await tx.getAll(mediaRef,pending);
+      if (media.exists || upload.get("deleting")) return false;
+      if (!upload.exists) tx.create(pending,{
+        ownerUid,draftId,mediaId,expiresAt: Timestamp.fromMillis(Date.now()+24*60*60_000),
+      });
+      return true;
+    });
+    if (!process) return;
+  }
   const contentType = object.contentType || "";
   const size = Number(object.size || 0);
   const inputPath = path.join(os.tmpdir(), `missingalert-media-${event.id}-${mediaId}.input`);

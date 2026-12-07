@@ -45,7 +45,7 @@ export default function FilterPanel({ onClose }: Props) {
         </h2>
         <button
           onClick={onClose}
-          className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+          className="p-2 hover:bg-gray-100 rounded-sm transition-colors"
         >
           <X size={24} />
         </button>
@@ -53,32 +53,32 @@ export default function FilterPanel({ onClose }: Props) {
 
       <div className="flex-1 overflow-y-auto p-4 space-y-6">
         {/* 통계 정보 */}
-        <div className="bg-gradient-to-br from-blue-50 to-purple-50 rounded-xl p-4">
+        <div className="bg-slate-50 rounded-none p-4">
           <h3 className="text-sm font-bold text-gray-700 mb-3 flex items-center gap-2">
             📊 실종자 현황
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-white rounded-lg p-3 text-center">
+            <div className="bg-white rounded-sm p-3 text-center">
               <p className="text-2xl font-bold text-gray-800">{missingPersons.length}</p>
-              <p className="text-xs text-gray-600 mt-1">전체</p>
+              <p className="text-sm text-gray-600 mt-1">전체</p>
             </div>
-            <div className="bg-white rounded-lg p-3 text-center">
+            <div className="bg-white rounded-sm p-3 text-center">
               <p className="text-2xl font-bold text-red-600">
                 {missingPersons.filter((p) => p.type === 'missing_child').length}
               </p>
-              <p className="text-xs text-gray-600 mt-1">아동</p>
+              <p className="text-sm text-gray-600 mt-1">아동</p>
             </div>
-            <div className="bg-white rounded-lg p-3 text-center">
+            <div className="bg-white rounded-sm p-3 text-center">
               <p className="text-2xl font-bold text-orange-600">
                 {missingPersons.filter((p) => p.type === 'disabled').length}
               </p>
-              <p className="text-xs text-gray-600 mt-1">장애인</p>
+              <p className="text-sm text-gray-600 mt-1">장애인</p>
             </div>
-            <div className="bg-white rounded-lg p-3 text-center">
+            <div className="bg-white rounded-sm p-3 text-center">
               <p className="text-2xl font-bold text-purple-600">
                 {missingPersons.filter((p) => p.type === 'dementia').length}
               </p>
-              <p className="text-xs text-gray-600 mt-1">치매</p>
+              <p className="text-sm text-gray-600 mt-1">치매</p>
             </div>
           </div>
         </div>
@@ -88,7 +88,7 @@ export default function FilterPanel({ onClose }: Props) {
           <h3 className="text-sm font-bold text-gray-700 mb-3">🔄 정렬</h3>
           <button
             onClick={toggleSortOrder}
-            className="w-full md:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 rounded-lg transition-colors"
+            className="w-full md:w-auto flex items-center justify-center gap-2 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 rounded-sm transition-colors"
           >
             <ArrowUpDown size={18} />
             <span className="font-medium">
@@ -113,9 +113,9 @@ export default function FilterPanel({ onClose }: Props) {
               <button
                 key={item.range}
                 onClick={() => handleTimeRangeChange(item.range)}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                className={`px-3 py-2 rounded-sm text-sm font-medium transition-all ${
                   filters.timeRange === item.range
-                    ? 'bg-indigo-600 text-white shadow-lg'
+                    ? 'bg-indigo-600 text-white '
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
@@ -140,9 +140,9 @@ export default function FilterPanel({ onClose }: Props) {
               <button
                 key={item.type}
                 onClick={() => handleTypeToggle(item.type)}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                className={`px-3 py-2 rounded-sm text-sm font-medium transition-all ${
                   filters.types.includes(item.type)
-                    ? `${item.color} text-white shadow-lg`
+                    ? `${item.color} text-white `
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
@@ -158,7 +158,7 @@ export default function FilterPanel({ onClose }: Props) {
             <h3 className="text-sm font-bold text-gray-700">📍 지역</h3>
             <button
               onClick={() => updateFilters({ regions: [] })}
-              className="text-xs text-red-600 hover:text-red-700 font-medium"
+              className="text-sm text-red-600 hover:text-red-700 font-medium"
             >
               전체 선택 해제
             </button>
@@ -168,9 +168,9 @@ export default function FilterPanel({ onClose }: Props) {
               <button
                 key={region}
                 onClick={() => handleRegionToggle(region)}
-                className={`px-3 py-2 rounded-lg text-sm transition-all ${
+                className={`px-3 py-2 rounded-sm text-sm transition-all ${
                   filters.regions.includes(region)
-                    ? 'bg-blue-600 text-white shadow-md'
+                    ? 'bg-blue-600 text-white '
                     : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
                 }`}
               >
@@ -187,7 +187,7 @@ export default function FilterPanel({ onClose }: Props) {
               updateFilters({ types: [], regions: [], timeRange: '30d' });
               onClose();
             }}
-            className="w-full px-4 py-3 bg-gray-800 hover:bg-gray-900 text-white rounded-lg font-semibold transition-colors"
+            className="w-full px-4 py-3 bg-gray-800 hover:bg-gray-900 text-white rounded-sm font-semibold transition-colors"
           >
             모든 필터 초기화
           </button>

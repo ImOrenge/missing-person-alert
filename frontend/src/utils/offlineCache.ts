@@ -1,22 +1,12 @@
-import type { MissingPerson } from '../types';
 import type { Announcement } from '../types/announcement';
 
 const STORAGE_KEYS = {
-  missingPersons: 'mp-offline-missing-persons',
   announcements: 'mp-offline-announcements'
 } as const;
 
 type OfflineCachePayload<T> = {
   updatedAt: number;
   data: T;
-};
-
-export type OfflineMissingPersonSummary = {
-  id: string;
-  name: string;
-  missingDate?: string;
-  address?: string;
-  status?: string;
 };
 
 export type OfflineAnnouncementSummary = {
@@ -56,28 +46,16 @@ const safeRead = <T>(key: string): OfflineCachePayload<T> | null => {
   }
 };
 
-export const cacheMissingPersons = (persons: MissingPerson[]) => {
-  if (!persons || persons.length === 0) {
-    return;
-  }
-
-  const summaries: OfflineMissingPersonSummary[] = persons.slice(0, 40).map((person) => ({
-    id: person.id,
-    name: person.name,
-    missingDate: person.missingDate,
-    address: person.location?.address,
-    status: person.status
-  }));
-
-  safeWrite(STORAGE_KEYS.missingPersons, {
-    updatedAt: Date.now(),
-    data: summaries
-  });
-};
-
-export const hydrateMissingPersonsFromCache = (): OfflineMissingPersonSummary[] | null => {
-  const payload = safeRead<OfflineMissingPersonSummary[]>(STORAGE_KEYS.missingPersons);
-  return payload?.data ?? null;
+// Older builds persisted names and addresses without an expiry. Never hydrate them.
+export const clearLegacyPrivateCache = () => {
+  try {
+    for (const key of ['mp-offline-missing-persons', 'missing_person_guest_id', 'missing_person_guest_id_created']) {
+      window.localStorage.removeItem(key);
+    }
+    for (const key of Object.keys(window.sessionStorage)) {
+      if (key.startsWith('seo_landing:')) window.sessionStorage.removeItem(key);
+    }
+  } catch { /* Private browsing can deny storage access. */ }
 };
 
 export const cacheAnnouncements = (announcements: Announcement[]) => {

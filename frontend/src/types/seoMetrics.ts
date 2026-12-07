@@ -3,6 +3,8 @@ export type SeoPageGroupName = 'home' | 'nationwide' | 'region' | 'type' | 'rece
 
 export interface SeoMetricDay {
   date: string;
+  regionViews?: Record<string, number>;
+  conversions?: Record<string, number>;
   detailViews: number;
   mapClicks: number;
   reportStarts: number;
@@ -34,7 +36,16 @@ export interface SeoMetricsSummary {
   daily: SeoMetricDay[];
 }
 
+export interface VitalCounts {
+  screen: 'small' | 'large';
+  name: 'LCP' | 'INP' | 'CLS';
+  good: number;
+  improve: number;
+  poor: number;
+}
+
 export interface SeoMetricsResponse {
+  vitals?: VitalCounts[];
   success: true;
   summary: SeoMetricsSummary;
   sourceBuckets: SeoSourceName[];

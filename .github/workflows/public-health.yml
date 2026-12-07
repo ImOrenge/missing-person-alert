@@ -1,0 +1,26 @@
+name: Check public routes and sync
+on:
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  public-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci --prefix frontend --ignore-scripts --no-audit
+      - run: node scripts/production-release.mjs monitor
+      - if: failure()
+        run: |
+          echo "::error::Check the failed URL, release state and official sync history."
+          echo "[Operations guide](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/docs/operations/firebase-release.md)" >> "$GITHUB_STEP_SUMMARY"

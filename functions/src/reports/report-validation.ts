@@ -1,4 +1,5 @@
 import {CreateReportInput, ReportType} from "./contracts";
+import {parseReportPersonInfo} from "./person-info";
 
 const REPORT_TYPES: ReportType[] = ["sighting", "lead", "new_case_lead"];
 const CLIENT_REQUEST_ID = /^[A-Za-z0-9_-]{16,80}$/;
@@ -16,7 +17,10 @@ const cleanText = (value: unknown, maxLength: number): string =>
 export const validateCreateReportInput = (value: unknown): {ok: true; input: CreateReportInput} | {ok: false; error: string} => {
   if (!value || typeof value !== "object") return {ok: false, error: "INVALID_BODY"};
   const source = value as Record<string, any>;
-  if (!hasOnlyKeys(source, ["clientRequestId", "caseId", "reportType", "occurredAt", "location", "description", "mediaIds", "contact", "consent"])) return {ok: false, error: "UNKNOWN_INPUT_FIELD"};
+  if (!hasOnlyKeys(source, ["clientRequestId", "caseId", "reportType", "occurredAt", "location", "description", "mediaIds", "contact", "consent", "person"])) return {ok: false, error: "UNKNOWN_INPUT_FIELD"};
+  const person = source.person === undefined ? undefined : parseReportPersonInfo(source.person);
+  if (person === null) return {ok: false, error: "INVALID_PERSON_INFO"};
+  if (person && RESIDENT_NUMBER.test(JSON.stringify(person))) return {ok: false, error: "SENSITIVE_IDENTIFIER_NOT_ALLOWED"};
   const clientRequestId = cleanText(source.clientRequestId, 80);
   const caseId = cleanText(source.caseId, 200) || undefined;
   const reportType = source.reportType as ReportType;
@@ -60,7 +64,7 @@ export const validateCreateReportInput = (value: unknown): {ok: true; input: Cre
   return {ok: true, input: {
     clientRequestId, caseId, reportType, occurredAt: new Date(occurredAtMillis).toISOString(),
     location: normalizedLocation,
-    description, mediaIds, contact,
+    description, mediaIds, contact, ...(person ? {person} : {}),
     consent: {processing: true, accuracy: true, sensitiveLocation: true},
   }};
 };

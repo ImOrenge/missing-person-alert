@@ -2,6 +2,8 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import SeoMetricsTab from './SeoMetricsTab';
+import apiClient from '../../../services/apiClient';
+jest.mock('../../../services/apiClient', () => ({post: jest.fn(), get: jest.fn()}));
 import { getSeoMetrics } from '../../../services/seoMetricsService';
 
 jest.mock('../../../services/seoMetricsService', () => ({
@@ -10,6 +12,8 @@ jest.mock('../../../services/seoMetricsService', () => ({
 
 const response = {
   success: true,
+  vitals: [{screen: 'small', name: 'LCP', good: 3, improve: 1, poor: 0},
+    {screen: 'large', name: 'LCP', good: 0, improve: 0, poor: 0}],
   summary: {
     rangeDays: 28,
     startDate: '2026-07-28',
@@ -43,6 +47,7 @@ describe('SeoMetricsTab', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
+    apiClient.get.mockResolvedValue({data:{configured:false}});
     (getSeoMetrics as jest.Mock).mockResolvedValue(response);
   });
 
@@ -68,6 +73,31 @@ describe('SeoMetricsTab', () => {
     expect(container.textContent).toContain('홈 35.0%');
     expect(container.textContent).toContain('확장 허브 35.0%');
     expect(container.querySelector('table caption')?.textContent).toContain('날짜별 검색 랜딩');
+  });
+
+  it('records a manual removal check separately from HTTP failures', async () => {
+    const data = {state:'withdrawn', publicReports:0, pendingCleanup:0, checks:[
+      {surface:'detail', status:410, blocked:true, noindex:true},
+      {surface:'share', status:503, blocked:false, noindex:true},
+    ], search:null};
+    apiClient.post.mockResolvedValueOnce({data}).mockResolvedValueOnce({}).mockResolvedValueOnce({
+      data:{...data, search:{status:'requested',checkedAt:'2026-12-07T00:00:00Z'}},
+    });
+    await act(async () => { root.render(<SeoMetricsTab />); });
+    const input = container.querySelector('#withdrawal-title + p + form input');
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'case-42');
+      input.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    const submit = form => form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));
+    await act(async () => { submit(input.form); });
+    expect(container.textContent).toContain('410 · 접근 차단');
+    expect(container.textContent).toContain('503 · 확인 필요');
+    const select = container.querySelector('select');
+    await act(async () => { select.value='requested'; select.dispatchEvent(new Event('change',{bubbles:true})); });
+    await act(async () => { submit(select.form); });
+    expect(apiClient.post).toHaveBeenCalledWith('/api/admin/withdrawal-audit/search',{caseId:'case-42',status:'requested'});
+    expect(container.textContent).toContain('저장된 상태 · 삭제 요청 제출');
   });
 
   it('loads the selected range', async () => {
@@ -99,6 +129,8 @@ describe('SeoMetricsTab', () => {
       await Promise.resolve();
     });
     expect(getSeoMetrics).toHaveBeenCalledTimes(2);
+    expect(container.textContent).toContain('양호 75.0%');
+    expect(container.textContent).toContain('측정 자료 없음');
     expect(container.textContent).toContain('자연검색 랜딩');
   });
 });

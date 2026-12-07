@@ -1,8 +1,10 @@
 {
   "scripts": {
+    "seo:landings": "node scripts/check-public-landings.mjs",
     "seo:check": "npm --prefix functions run build && node scripts/check-seo-contract.mjs --fixtures",
     "seo:live": "node scripts/check-seo-live.mjs",
     "seo:mobile": "node scripts/check-seo-mobile-live.mjs",
+    "portal:browser:check": "npm run seo:check && node scripts/check-responsive-photos.mjs && node scripts/check-public-portal-browser.mjs",
     "seo:operational": "node scripts/check-seo-operational.mjs",
     "seo:kpi": "node scripts/check-seo-kpi.mjs",
     "seo:kpi:test": "node --test scripts/check-seo-kpi.test.mjs scripts/check-seo-operational.test.mjs",
@@ -10,11 +12,13 @@
     "rules:check": "firebase emulators:exec --project demo-missingalert --only firestore,storage \"node --test tests/rules/reporting-rules.test.mjs\"",
     "reporting:emulator:check": "npm --prefix functions run build && firebase emulators:exec --project demo-missingalert --only auth,functions,firestore,storage \"node scripts/check-reporting-emulator.mjs\"",
     "reporting:flow:check": "npm --prefix functions run build && firebase emulators:exec --project demo-missingalert --only auth,functions,firestore,storage \"node scripts/check-reporting-flow-emulator.mjs\"",
+    "community:emulator:check": "npm --prefix functions run build && firebase emulators:exec --project demo-missingalert --only auth,functions,firestore,storage \"node scripts/check-community-emulator.mjs\"",
     "reporting:browser:check": "playwright test --config playwright.reporting.config.js",
     "reporting:budget:check": "node scripts/check-frontend-budget.mjs",
     "firestore:budget:check": "node scripts/check-firestore-read-budget.mjs",
     "impact:evidence:test": "node --test scripts/validate-impact-evidence.test.mjs",
-    "impact:evidence:check": "node scripts/validate-impact-evidence.mjs"
+    "impact:evidence:check": "node scripts/validate-impact-evidence.mjs",
+    "design:browser:check": "playwright test --config playwright.design.config.js"
   },
   "dependencies": {
     "firebase": "^12.3.0",

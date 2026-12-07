@@ -1,0 +1,55 @@
+.c-service-panel.c-access {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(16rem, 1fr);
+  max-width: 960px;
+  margin-inline: auto;
+  border: 1px solid #d5e0ec;
+  border-radius: 12px;
+  background: #fff;
+  color: #102b4a;
+  overflow-wrap: anywhere;
+}
+.c-access .c-service-panel__main {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr);
+  align-content: center;
+  align-items: start;
+  padding: clamp(20px, 3vw, 36px);
+  gap: 16px;
+}
+.c-access .c-service-panel__icon {
+  width: 46px; height: 46px; border-radius: 12px; background: #e7efff; color: #164dc1;
+}
+.c-access .c-service-panel__copy p { color: #41576e; font-size: 1rem; line-height: 1.65; }
+.c-access .c-service-panel__actions { grid-column: 2; }
+.c-access .c-service-panel__actions .c-button {
+  min-width: 8rem; min-height: 48px; border-radius: 9px;
+}
+.c-access .c-service-panel__actions .c-button:not([data-variant]) {
+  background: #194fc7; border-color: #194fc7; color: white;
+}
+.c-access .c-service-panel__actions .c-button:not([data-variant]):hover { background: #103a9e; }
+.c-access__guide {
+  padding: clamp(20px, 3vw, 32px); background: #f2f7fb; border-left: 1px solid #d5e0ec;
+  border-radius: 0 12px 12px 0; align-content: center;
+}
+.c-access__guide h3 { font-size: 1rem; font-weight: 700; }
+.c-access .c-service-panel__features {
+  display: grid; grid-template-columns: minmax(0,1fr); gap: 10px; margin: 14px 0 0; padding: 0;
+  border: 0; background: transparent; color: #314a61; font-size: .9375rem;
+}
+.c-access .c-service-panel__features li { display: flex; gap: 9px; padding: 0; border: 0; }
+.c-access .c-service-panel__features svg { flex: none; margin-top: 3px; color: #007468; }
+.c-access .c-access__urgent {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px;
+  min-height: 44px; padding: 0 16px; background: #fff; color: #a52b1e; border: 1px solid #dfaa9f;
+  border-radius: 9px; font-weight: 700;
+}
+@media(max-width:800px){
+  .c-service-panel.c-access { grid-template-columns: minmax(0,1fr); }
+  .c-access__guide { border: 0; border-top: 1px solid #d5e0ec; border-radius: 0 0 12px 12px; }
+  .c-access .c-service-panel__main { gap: 12px; align-items: center; }
+  .c-access .c-service-panel__copy { display: contents; }
+  .c-access .c-service-panel__copy p, .c-access .c-service-panel__actions { grid-column: 1 / -1; margin-top: 0; }
+  .c-access .c-service-panel__actions .c-button { flex: 1 1 10rem; }
+}

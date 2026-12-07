@@ -1,40 +1,22 @@
-import type { Timestamp } from 'firebase/firestore';
+import type {
+  CommentReportReason,
+  PublicCommunityKind,
+  PublicCommunityPostDto,
+} from '../features/community/types';
 
-export type CommentType = 'sighting' | 'question' | 'support';
+/** @deprecated Use PublicCommunityKind from features/community/types. */
+export type CommentType = PublicCommunityKind;
+/** @deprecated Public discussion data is exposed only through the sanitized DTO. */
+export type MissingPersonComment = PublicCommunityPostDto;
 
-export interface MissingPersonComment {
-  commentId: string;
-  missingPersonId: string;
-  userId: string;
-  nickname: string;
-  isAnonymous: boolean;
-  content: string;
-  type: CommentType;
-  parentCommentId?: string | null;
-  imageUrls?: string[];
-  replyCount?: number;
-  createdAt: Timestamp;
-  updatedAt: Timestamp;
-  likes: number;
-  likedBy: string[];
-  isEdited: boolean;
-  isDeleted: boolean;
-  reported: boolean;
-  reportCount: number;
-  reportedBy: string[];
-  isHidden: boolean;
-}
-
-export type CommentReportReason = 'spam' | 'inappropriate' | 'false' | 'other';
+export type { CommentReportReason };
 export type CommentReportStatus = 'pending' | 'resolved' | 'dismissed';
 
 export interface CommentReport {
   reportId: string;
   commentId: string;
-  reportedBy: string;
   reason: CommentReportReason;
   description?: string;
-  createdAt: Timestamp;
   status: CommentReportStatus;
 }
 
@@ -42,11 +24,9 @@ export type CommentNotificationType = 'reply' | 'like' | 'mention';
 
 export interface CommentNotification {
   notificationId: string;
-  userId: string;
   commentId: string;
   missingPersonId?: string;
   replyCommentId?: string;
   type: CommentNotificationType;
   isRead: boolean;
-  createdAt: Timestamp;
 }

@@ -68,6 +68,13 @@ node_modules/
 
 # dotenv environment variables file
 .env
+.env.production
+.env.local
+.env.*.local
+gha-creds-*.json
+/functions/artifacts/
+/artifacts/
+/.playwright-mcp/
 
 # dataconnect generated files
 .dataconnect

@@ -1,6 +1,7 @@
-@import './styles/components/portal-shell.css';
+@import './styles/components/coupang-partners-carousel.css';
 @import './styles/features/explore-workspace.css';
-@import './styles/features/profile-hub.css';
+@import './styles/features/nepal-flood-statistics.css';
+@import './styles/features/public-portal.css';
 
 @tailwind base;
 @tailwind components;
@@ -11,21 +12,20 @@
 }
 
 html {
-  background-color: #f8fafc;
+  background-color: #ffffff;
   color-scheme: inherit;
 }
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-    'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-    sans-serif;
+  font-family: var(--portal-font);
+  font-size: 16px;
+  line-height: 1.6;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #f8fafc;
-  color: #1f2937;
+  background-color: #ffffff;
+  color: var(--portal-slate-950);
   color-scheme: inherit;
-  forced-color-adjust: none;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -35,10 +35,9 @@ body {
 
   html,
   body {
-    background-color: #f8fafc;
-    color: #1f2937;
-    forced-color-adjust: none;
-  }
+    background-color: #ffffff;
+    color: var(--portal-slate-950);
+    }
 }
 
 code {
@@ -88,4 +87,21 @@ html, body, #root {
 
 .animate-slide-in-right {
   animation: slide-in-right 0.4s ease-out;
+}
+
+/* Shared form controls, without touching third-party map/auth widgets. */
+:where(.c-portal-content, .f-dashboard, [role="dialog"]) :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):not(.gm-style *) {
+  min-height: 48px;
+  border-color: var(--portal-input-border);
+  border-radius: var(--portal-radius-control);
+  font-size: 16px;
+}
+:where(.c-portal-content, .f-dashboard, [role="dialog"]) :is(button, a[role="button"]):not(.gm-style *) { min-height: 44px; border-radius: var(--portal-radius-control); }
+:where(.c-portal-content, .f-dashboard) h2 { line-height: 1.4; }
+:where(.c-portal-content, .f-dashboard) h3 { line-height: 1.5; }
+:where(input, select, textarea)::placeholder { color: var(--portal-slate-500); opacity: 1; }
+:where(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid var(--portal-navy-800); outline-offset: 3px; }
+@media (prefers-reduced-motion: reduce) {
+  html:focus-within { scroll-behavior: auto; }
+  .animate-slide-in-left, .animate-slide-in-right { animation: none; }
 }

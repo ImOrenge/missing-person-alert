@@ -7,7 +7,15 @@ export type AppView =
   | 'news'
   | 'statistics'
   | 'impact'
+  | 'spotlight'
+  | 'participate'
+  | 'widget'
+  | 'display'
+  | 'flyer'
+  | 'shares'
+  | 'accessibility'
   | 'about-data'
+  | 'transparency'
   | 'public-reports'
   | 'profile'
   | 'reports'
@@ -20,11 +28,11 @@ export interface AppLocation {
   search: string;
 }
 
-const INTERNAL_TRACKING_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content'];
+const TRACKING_PARAM = /^(?:utm_.+|gclid|fbclid|msclkid)$/i;
 
 export const stripInternalTrackingParams = (search: string): string => {
   const params = new URLSearchParams(search);
-  INTERNAL_TRACKING_PARAMS.forEach((key) => params.delete(key));
+  Array.from(params.keys()).forEach((key) => { if (TRACKING_PARAM.test(key)) params.delete(key); });
   const normalized = params.toString();
   return normalized ? `?${normalized}` : '';
 };
@@ -35,10 +43,19 @@ export const getViewFromAppLocation = ({ pathname, search }: AppLocation): AppVi
   const normalizedPathname = normalizePathname(pathname);
   const legacyView = new URLSearchParams(search).get('view');
 
+  if (normalizedPathname === '/spotlight') return 'spotlight';
+  if (normalizedPathname === '/participate') return 'participate';
+  if (normalizedPathname === '/participate/widget') return 'widget';
+  if (normalizedPathname === '/display') return 'display';
+  if (normalizedPathname === '/flyer') return 'flyer';
+  if (normalizedPathname === '/shares') return 'shares';
+  if (normalizedPathname === '/accessibility') return 'accessibility';
+
   if (normalizedPathname === '/search' || legacyView === 'search') return 'search';
   if (normalizedPathname === '/alerts' || legacyView === 'alerts') return 'alerts';
   if (normalizedPathname === '/statistics' || legacyView === 'statistics') return 'statistics';
   if (normalizedPathname === '/impact' || legacyView === 'impact') return 'impact';
+  if (normalizedPathname === '/about/transparency') return 'transparency';
   if (normalizedPathname === '/about/data' || legacyView === 'about-data') return 'about-data';
   if (normalizedPathname === '/reports/public' || legacyView === 'public-reports') return 'public-reports';
   if (normalizedPathname === '/profile' || legacyView === 'profile') return 'profile';
@@ -57,11 +74,15 @@ export const getViewFromLocation = (): AppView => {
   return getViewFromAppLocation(window.location);
 };
 
-export const getPathForView = (view: AppView, personId?: string) => {
+export const getPathForView = (view: AppView, personId?: string, itemId?: string) => {
+  if (view === 'transparency') return '/about/transparency';
+  if (view === 'widget') return '/participate/widget';
   const path = view === 'dashboard' ? '/' : view === 'report' ? '/reports/new' : view === 'public-reports' ? '/reports/public' : view === 'about-data' ? '/about/data' : `/${view}`;
 
-  if (personId && (view === 'map' || view === 'community' || view === 'report')) {
-    return `${path}?personId=${encodeURIComponent(personId)}`;
+  if (view === 'community' && itemId && !personId) return `/community?itemId=${encodeURIComponent(itemId)}`;
+  if (personId && (view === 'map' || view === 'community' || view === 'report' || view === 'flyer' || view === 'alerts')) {
+    const itemQuery = view === 'community' && itemId ? `&itemId=${encodeURIComponent(itemId)}` : '';
+    return `${path}?personId=${encodeURIComponent(personId)}${itemQuery}`;
   }
   if (personId && view === 'news') {
     return `${path}?articleId=${encodeURIComponent(personId)}`;

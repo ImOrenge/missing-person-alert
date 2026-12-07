@@ -14,20 +14,26 @@ const [apiHook, apiService, functionsIndex, searchService] = await Promise.all([
 ]);
 
 assert.doesNotMatch(apiHook, /onSnapshot|collection\(firestore,\s*['"]missingPersons['"]\)/);
-assert.match(apiHook, /fetchMissingPersons\(\)/);
+assert.match(apiHook, /fetchMissingPersonsSnapshot\(\)/);
 assert.match(apiHook, /REFRESH_INTERVAL_MS = 10 \* 60 \* 1000/);
-assert.match(apiService, /\/api\/safe182\/missing-persons\?limit=500/);
+assert.match(apiService, /\/api\/safe182\/missing-persons/);
+assert.doesNotMatch(apiService, /missing-persons\?limit=/);
 
-assert.match(functionsIndex, /PUBLIC_MISSING_PERSON_CACHE_TTL_MS = 5 \* 60 \* 1000/);
-assert.match(functionsIndex, /if \(!publicMissingPersonCachePromise\)/);
-assert.match(functionsIndex, /if \(!seoPersonCachePromise\)/);
-assert.match(functionsIndex, /s-maxage=300, stale-while-revalidate=600/);
+assert.match(functionsIndex, /cachedPublication = revisionCache/);
+assert.match(functionsIndex, /where\("seoVisible", "==", true\)\.get\(\)/);
+assert.match(functionsIndex, /publicationChangedAt/);
+assert.match(functionsIndex, /totalCount: persons\.length,\s+capped: false/);
+assert.doesNotMatch(functionsIndex, /stale-while-revalidate=600/);
+const revisionCache = await read('functions/src/revisionCache.ts');
+assert.match(revisionCache, /ttl = 300_000/);
+assert.match(revisionCache, /latest === revision/);
 assert.match(functionsIndex, /previousSnapshotFingerprint === snapshotFingerprint/);
-assert.match(functionsIndex, /if \(!meaningfulChange\) continue/);
+assert.match(functionsIndex, /if \(change === "unchanged"\) continue/);
 assert.match(functionsIndex, /shouldRefreshRegionStatistics\(\)/);
 
-assert.match(searchService, /CASE_CACHE_TTL_MS = 5 \* 60 \* 1000/);
-assert.match(searchService, /if \(caseCandidatePromise\) return caseCandidatePromise/);
-assert.match(searchService, /if \(reportCandidatePromise\) return reportCandidatePromise/);
+assert.match(searchService, /getFinderIndex\(db\)/);
+assert.match(searchService, /liveSearchResults\(db, selected/);
+assert.match(searchService, /previous && previous.until > Date.now\(\)/);
+assert.match(await read('functions/src/search/official-cases.ts'), /revisionCache\(\(\) => loadIndex\(db\)\)/);
 
 console.log('Firestore read-budget contracts passed');

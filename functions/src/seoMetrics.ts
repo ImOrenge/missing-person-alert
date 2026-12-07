@@ -1,4 +1,12 @@
+export const CONVERSION_NAMES = [
+  "missing_search", "missing_detail_view", "region_view", "alert_subscribe", "missing_share",
+  "report_start", "report_submit", "official_report_click", "pwa_install",
+] as const;
+type ConversionName = typeof CONVERSION_NAMES[number];
+type ConversionCounts = Record<ConversionName, number>;
+
 export const SEO_EVENT_NAMES = [
+  ...CONVERSION_NAMES,
   "seo_detail_view",
   "seo_app_cta_click",
   "report_started",
@@ -12,6 +20,15 @@ export const SEO_EVENT_NAMES = [
 
 export type SeoEventName = typeof SEO_EVENT_NAMES[number];
 
+// Mirror existing validated detail/share actions in the same atomic write.
+export const aggregateEvents = (event: SeoEventName): SeoEventName[] => {
+  if (event === "seo_detail_view") return [event, "missing_detail_view"];
+  if (event === "share_started") return [event, "missing_share"];
+  return [event];
+};
+export const isAggregateOnly = (event: SeoEventName): boolean =>
+  CONVERSION_NAMES.some((name) => name === event);
+
 export const SEO_SOURCE_NAMES = ["google", "naver", "bing", "daum", "direct", "other"] as const;
 export type SeoSourceName = typeof SEO_SOURCE_NAMES[number];
 
@@ -20,6 +37,8 @@ export type SeoPageGroupName = typeof SEO_PAGE_GROUP_NAMES[number];
 
 export interface SeoMetricDay {
   date: string;
+  conversions: ConversionCounts;
+  regionViews: Record<string, number>;
   detailViews: number;
   mapClicks: number;
   reportStarts: number;
@@ -65,7 +84,7 @@ export const normalizeSeoSource = (value: unknown): SeoSourceName =>
 export const normalizeSeoPageGroup = (value: unknown): SeoPageGroupName =>
   typeof value === "string" && SEO_PAGE_GROUP_NAMES.includes(value as SeoPageGroupName) ? value as SeoPageGroupName : "other";
 
-export const normalizeSeoMetricDay = (date: string, data: Record<string, any>): SeoMetricDay => {
+export const normalizeSeoMetricDay = (date: string, data: Record<string, any>, regions: {slug: string; name: string}[] = []): SeoMetricDay => {
   const totals = data.totals && typeof data.totals === "object" ? data.totals : {};
   const sources = data.sources && typeof data.sources === "object" ? data.sources : {};
   const pageGroups = data.pageGroups && typeof data.pageGroups === "object" ? data.pageGroups : {};
@@ -79,6 +98,8 @@ export const normalizeSeoMetricDay = (date: string, data: Record<string, any>): 
   ])) as Record<SeoPageGroupName, number>;
   return {
     date,
+    regionViews: Object.fromEntries(regions.map(({slug, name}) => [name, safeCount(data.regionViews?.[slug])])),
+    conversions: Object.fromEntries(CONVERSION_NAMES.map((name) => [name, safeCount(totals[name])])) as ConversionCounts,
     detailViews: safeCount(totals.seo_detail_view),
     mapClicks: safeCount(totals.seo_app_cta_click),
     reportStarts: safeCount(totals.report_started),
@@ -104,7 +125,11 @@ export const buildSeoMetricsSummary = (
 ): SeoMetricsSummary => {
   const sourceEntries = Object.fromEntries(SEO_SOURCE_NAMES.map((source) => [source, 0])) as Record<SeoSourceName, number>;
   const pageGroupEntries = Object.fromEntries(SEO_PAGE_GROUP_NAMES.map((pageGroup) => [pageGroup, 0])) as Record<SeoPageGroupName, number>;
+  const regionViews: Record<string, number> = {};
+  const conversions = Object.fromEntries(CONVERSION_NAMES.map((name) => [name, 0])) as ConversionCounts;
   const totals = rows.reduce((acc, row) => {
+    Object.entries(row.regionViews).forEach(([name, count]) => { regionViews[name] = (regionViews[name] || 0) + count; });
+    CONVERSION_NAMES.forEach((name) => { conversions[name] += row.conversions[name]; });
     acc.detailViews += row.detailViews;
     acc.mapClicks += row.mapClicks;
     acc.reportStarts += row.reportStarts;
@@ -123,7 +148,7 @@ export const buildSeoMetricsSummary = (
     rangeDays,
     startDate,
     endDate,
-    totals: {...totals, sourceEntries, pageGroupEntries},
+    totals: {...totals, conversions, regionViews, sourceEntries, pageGroupEntries},
     rates: {
       mapViewRate: percentage(totals.mapClicks, totals.detailViews),
       shareRate: percentage(totals.shares, totals.detailViews),

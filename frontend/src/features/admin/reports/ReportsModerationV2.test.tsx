@@ -1,9 +1,8 @@
 // @ts-nocheck -- CRA's development compiler does not load Jest globals for colocated tests.
-import React from 'react';
-import { act } from 'react-dom/test-utils';
+import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import ReportsModerationV2 from './ReportsModerationV2';
-import { getAdminReportDetail, listAdminReportQueue } from '../../../services/adminReportingService';
+import { decryptReportContact, getAdminReportDetail, listAdminReportQueue, startReportReview } from '../../../services/adminReportingService';
 
 jest.mock('../../../services/adminReportingService', () => ({
   approvePublicReport: jest.fn(), approveReportMedia: jest.fn(), archiveReport: jest.fn(), confirmReport: jest.fn(),
@@ -45,6 +44,83 @@ describe('ReportsModerationV2 decision flow', () => {
     act(() => root.unmount());
     container.remove();
     jest.clearAllMocks();
+  });
+
+  const second = { ...detail, reportId: 'report-87654321', receiptNumber: 'MA-SECOND', rawText: '두 번째 제보 원문' };
+  const click = async (text: string) => {
+    const button = Array.from(container.querySelectorAll('button')).find(item => item.textContent?.includes(text));
+    if (!button) throw new Error('Missing button ' + text);
+    await act(async () => { button.click(); });
+  };
+  const renderQueue = async () => {
+    listAdminReportQueue.mockResolvedValue([queueItem, second]);
+    await act(async () => {
+      root.render(<ReportsModerationV2 roles={{ ...roles, privacyOfficer: true }} adminEnabled publicApprovalEnabled />);
+    });
+  };
+
+  it('resets review fields and ignores a late contact reply after switching reports', async () => {
+    let resolveFirst;
+    decryptReportContact.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve; }))
+      .mockResolvedValueOnce({ email: 'second@example.invalid' });
+    getAdminReportDetail.mockResolvedValueOnce(detail).mockResolvedValueOnce(second);
+    await renderQueue();
+    await click(detail.receiptNumber);
+    const message = container.querySelector('textarea')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(message, '첫 제보의 보완 요청 내용입니다.');
+      message.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(message.value).toContain('첫 제보');
+    await click('감사 로그를 남기고 확인');
+    const firstSignal = decryptReportContact.mock.calls[0][2];
+    await click(second.receiptNumber);
+    expect(firstSignal.aborted).toBe(true);
+    expect(container.querySelector('textarea')!.value).toBe('');
+    await click('감사 로그를 남기고 확인');
+    await act(async () => resolveFirst({ email: 'first@example.invalid' }));
+    expect(container.textContent).toContain('second@example.invalid');
+    expect(container.textContent).not.toContain('first@example.invalid');
+    await act(async () => {
+      root.render(<ReportsModerationV2 roles={roles} adminEnabled publicApprovalEnabled />);
+    });
+    expect(container.textContent).not.toContain('second@example.invalid');
+    expect(container.textContent).not.toContain(second.rawText);
+  });
+
+  it('does not replace a newer selection when an old detail request finishes last', async () => {
+    let resolveFirst;
+    getAdminReportDetail.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve; }))
+      .mockResolvedValueOnce(second);
+    await renderQueue();
+    await click(detail.receiptNumber);
+    await click(second.receiptNumber);
+    await act(async () => resolveFirst(detail));
+    expect(container.textContent).toContain(second.rawText);
+    expect(container.textContent).not.toContain(detail.rawText);
+  });
+
+  it('ignores a late detail response after a queue filter change', async () => {
+    let resolveFirst;
+    getAdminReportDetail.mockReturnValueOnce(new Promise(resolve => { resolveFirst = resolve; }));
+    await renderQueue();
+    await click(detail.receiptNumber);
+    await click('검토 중');
+    await act(async () => resolveFirst(detail));
+    expect(container.textContent).not.toContain(detail.rawText);
+  });
+
+  it('does not close another report when an earlier action completes', async () => {
+    let finish;
+    startReportReview.mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+    getAdminReportDetail.mockResolvedValueOnce(detail).mockResolvedValueOnce(second);
+    await renderQueue();
+    await click(detail.receiptNumber);
+    await click('검토 시작');
+    await click(second.receiptNumber);
+    await act(async () => finish());
+    expect(container.textContent).toContain(second.rawText);
+    expect(container.textContent).not.toContain(detail.rawText);
   });
 
   it('shows review order and only the chosen decision form', async () => {
@@ -123,6 +199,7 @@ describe('ReportsModerationV2 decision flow', () => {
     const approveButton = Array.from(container.querySelectorAll('button')).find((button) => button.textContent?.includes('공개 승인'));
     act(() => approveButton?.dispatchEvent(new MouseEvent('click', { bubbles: true })));
     expect(container.textContent).toContain('별도의 축약문을 작성하지 않습니다');
+    expect(container.querySelector('[aria-labelledby="report-decision-title"]')?.textContent).toContain(detail.exactLocation.address);
     expect(container.querySelector('textarea[aria-label="공개 제보 내용"]')).toBeNull();
   });
 });

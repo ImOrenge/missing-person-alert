@@ -718,17 +718,17 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
   }, [playbackSpeed]);
 
   return (
-    <div className="rounded-xl bg-white p-2 shadow-sm ring-1 ring-slate-100 md:rounded-2xl md:p-4">
+    <div className="rounded-none bg-white p-2  ring-1 ring-slate-100 md:rounded-none md:p-4">
       {/* 모바일: 컴팩트한 헤더 */}
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2 md:hidden">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-600">
+        <div className="flex items-center gap-1.5 text-sm font-semibold text-slate-600">
           <span aria-hidden className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-slate-200 text-[8px] font-bold text-slate-500">
             맵
           </span>
           <span>지역 분포</span>
         </div>
         {onModeChange && (
-          <div className="flex items-center gap-0.5 rounded-full bg-slate-100 p-0.5 text-[10px] font-semibold text-slate-500">
+          <div className="flex items-center gap-0.5 rounded-sm bg-slate-100 p-0.5 text-sm font-semibold text-slate-500">
             {VIEW_MODE_OPTIONS.map((option) => {
               const isActive = option.id === viewMode;
               return (
@@ -736,7 +736,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
                   key={option.id}
                   type="button"
                   onClick={() => handleModeSelect(option.id)}
-                  className={`rounded-full px-2 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${isActive ? 'bg-white text-red-600 shadow' : 'text-slate-500'}`}
+                  className={`rounded-sm px-2 py-0.5 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${isActive ? 'bg-white text-red-600 shadow' : 'text-slate-500'}`}
                   aria-pressed={isActive}
                 >
                   {option.label}
@@ -750,14 +750,14 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
       {/* 데스크톱: 기존 헤더 */}
       <div className="hidden flex-wrap items-center justify-between gap-2 md:flex">
         <div className="flex items-center gap-2 text-sm font-semibold text-slate-600">
-          <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-500">
+          <span aria-hidden className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-slate-200 text-sm font-bold text-slate-500">
             맵
           </span>
           <span>지역 분포 미니맵</span>
-          <span className="text-xs font-medium text-slate-400">{viewMode === 'timeline' ? '슬라이드 재생' : '현재 분포'}</span>
+          <span className="text-sm font-medium text-slate-400">{viewMode === 'timeline' ? '슬라이드 재생' : '현재 분포'}</span>
         </div>
         {onModeChange && (
-          <div className="flex items-center gap-1 rounded-full bg-slate-100 p-1 text-[11px] font-semibold text-slate-500">
+          <div className="flex items-center gap-1 rounded-sm bg-slate-100 p-1 text-sm font-semibold text-slate-500">
             {VIEW_MODE_OPTIONS.map((option) => {
               const isActive = option.id === viewMode;
               return (
@@ -765,7 +765,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
                   key={option.id}
                   type="button"
                   onClick={() => handleModeSelect(option.id)}
-                  className={`rounded-full px-3 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${isActive ? 'bg-white text-red-600 shadow' : 'text-slate-500 hover:text-slate-700'}`}
+                  className={`rounded-sm px-3 py-1 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${isActive ? 'bg-white text-red-600 shadow' : 'text-slate-500 hover:text-slate-700'}`}
                   aria-pressed={isActive}
                 >
                   {option.label}
@@ -780,7 +780,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
       {timelineEnabled ? (
         hasTimelineData ? (
           <div className="mt-2 space-y-1.5 md:hidden">
-            <div className="flex items-center justify-between text-[10px]">
+            <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-slate-600">
                 {currentDate
                   ? new Date(currentDate).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' })
@@ -817,7 +817,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
                     </button>
                   </>
                 ) : (
-                  <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-400">단일</span>
+                  <span className="rounded-sm bg-slate-100 px-1.5 py-0.5 text-[9px] font-medium text-slate-400">단일</span>
                 )}
               </div>
             </div>
@@ -847,17 +847,17 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
             )}
           </div>
         ) : (
-          <div className="mt-2 rounded-lg bg-slate-50 px-2 py-1.5 text-[10px] text-slate-500 md:hidden">시간 데이터 부족</div>
+          <div className="mt-2 rounded-sm bg-slate-50 px-2 py-1.5 text-sm text-slate-500 md:hidden">시간 데이터 부족</div>
         )
       ) : (
-        <div className="mt-2 rounded-lg bg-slate-50 px-2 py-1.5 text-[10px] text-slate-500 md:hidden">최신 분포 표시</div>
+        <div className="mt-2 rounded-sm bg-slate-50 px-2 py-1.5 text-sm text-slate-500 md:hidden">최신 분포 표시</div>
       )}
 
       {/* 시간별 슬라이더 - 데스크톱 */}
       {timelineEnabled ? (
         hasTimelineData ? (
           <div className="mt-3 hidden space-y-2 md:block">
-            <div className="flex items-center justify-between text-xs">
+            <div className="flex items-center justify-between text-sm">
               <span className="font-medium text-slate-600">
                 {currentDate
                   ? new Date(currentDate).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' })
@@ -869,7 +869,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
                     <button
                       type="button"
                       onClick={handlePlaybackSpeedToggle}
-                      className="flex items-center gap-1 rounded-lg bg-slate-100 px-2 py-1 text-xs font-semibold text-slate-500 transition hover:bg-slate-200"
+                      className="flex items-center gap-1 rounded-sm bg-slate-100 px-2 py-1 text-sm font-semibold text-slate-500 transition hover:bg-slate-200"
                       aria-label="재생 속도 변경"
                     >
                       <span>배속</span>
@@ -878,7 +878,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
                     <button
                       type="button"
                       onClick={handlePlayPause}
-                      className={`flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold transition ${isPlaying ? 'bg-red-100 text-red-600' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
+                      className={`flex items-center gap-1 rounded-sm px-2 py-1 text-sm font-semibold transition ${isPlaying ? 'bg-red-100 text-red-600' : 'bg-red-50 text-red-600 hover:bg-red-100'}`}
                       aria-label={isPlaying ? '일시정지' : '재생'}
                     >
                       {isPlaying ? (
@@ -895,7 +895,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
                     </button>
                   </>
                 ) : (
-                  <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-medium text-slate-400">단일 스냅샷</span>
+                  <span className="rounded-sm bg-slate-100 px-2 py-1 text-sm font-medium text-slate-400">단일 스냅샷</span>
                 )}
               </div>
             </div>
@@ -913,7 +913,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
                   className="w-full accent-red-600"
                   aria-label="날짜 선택 슬라이더"
                 />
-                <div className="flex justify-between text-[10px] text-slate-400">
+                <div className="flex justify-between text-sm text-slate-400">
                   <span>{sortedDates[0] ? new Date(sortedDates[0]).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' }) : ''}</span>
                   <span>
                     {sortedDates[sortedDates.length - 1]
@@ -925,14 +925,14 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
             )}
           </div>
         ) : (
-          <div className="mt-3 hidden rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500 md:block">시간 슬라이드를 위한 데이터가 부족합니다.</div>
+          <div className="mt-3 hidden rounded-sm bg-slate-50 px-3 py-2 text-sm text-slate-500 md:block">시간 슬라이드를 위한 데이터가 부족합니다.</div>
         )
       ) : (
-        <div className="mt-3 hidden rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-500 md:block">선택한 기간의 최신 분포를 표시합니다.</div>
+        <div className="mt-3 hidden rounded-sm bg-slate-50 px-3 py-2 text-sm text-slate-500 md:block">선택한 기간의 최신 분포를 표시합니다.</div>
       )}
 
       <div className="mt-2 flex justify-center md:mt-3">
-        <div ref={svgContainerRef} className="relative aspect-[509/716] w-full max-w-[min(100%,360px)] overflow-hidden rounded-lg bg-slate-950/5 md:rounded-xl">
+        <div ref={svgContainerRef} className="relative aspect-[509/716] w-full max-w-[min(100%,360px)] overflow-hidden rounded-sm bg-slate-950/5 md:rounded-none">
           {svgMarkup ? (
             <div
               role="img"
@@ -941,23 +941,23 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
               dangerouslySetInnerHTML={{ __html: svgMarkup }}
             />
           ) : loadError ? (
-            <div className="absolute inset-0 flex items-center justify-center px-4 text-xs text-red-500">{loadError}</div>
+            <div className="absolute inset-0 flex items-center justify-center px-4 text-sm text-red-700">{loadError}</div>
           ) : (
-            <div className="absolute inset-0 flex items-center justify-center px-4 text-xs text-slate-400">지도를 불러오는 중...</div>
+            <div className="absolute inset-0 flex items-center justify-center px-4 text-sm text-slate-400">지도를 불러오는 중...</div>
           )}
           {tooltip && (
             <div
               className="pointer-events-none absolute z-10 flex -translate-x-1/2 -translate-y-3 flex-col items-center"
               style={{ left: `${tooltip.x}px`, top: `${tooltip.y}px` }}
             >
-              <div className="rounded-lg bg-slate-900/90 px-3 py-2 text-[10px] text-white shadow-lg ring-1 ring-slate-900/60">
-                <div className="text-[11px] font-semibold text-white">{tooltip.name}</div>
-                <div className="mt-1 flex items-center gap-1 text-[10px] text-white/75">
+              <div className="rounded-sm bg-slate-900/90 px-3 py-2 text-sm text-white  ring-1 ring-slate-900/60">
+                <div className="text-sm font-semibold text-white">{tooltip.name}</div>
+                <div className="mt-1 flex items-center gap-1 text-sm text-white/75">
                   <span>{`총 ${NUMBER_FORMATTER.format(Math.round(tooltip.total))}건`}</span>
                   <span aria-hidden>•</span>
                   <span>{`활성 ${NUMBER_FORMATTER.format(Math.round(tooltip.active))}건`}</span>
                 </div>
-                <div className="mt-1 text-[10px] text-amber-200">
+                <div className="mt-1 text-sm text-amber-200">
                   {`${tooltip.bucketLabel} · ${PERCENT_FORMATTER.format(Math.max(0, Math.min(tooltip.ratio, 1)))}`}
                 </div>
               </div>
@@ -965,18 +965,18 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
             </div>
           )}
           {regions.length === 0 && !loadError && (
-            <div className="absolute inset-0 flex items-center justify-center bg-white/60 text-xs text-slate-400">표시할 집계가 없습니다.</div>
+            <div className="absolute inset-0 flex items-center justify-center bg-white/60 text-sm text-slate-400">표시할 집계가 없습니다.</div>
           )}
         </div>
       </div>
       {regions.length > 0 && (
-        <div className="mt-1.5 text-[9px] text-slate-400 md:mt-2 md:text-[11px]">
+        <div className="mt-1.5 text-[9px] text-slate-400 md:mt-2 md:text-sm">
           {`데이터 ${regions.length}개 · 매핑 ${mappedRegionCount}개 · 활성 ${activeRegionCount}개`}
         </div>
       )}
       <div className="mt-3 flex justify-center md:mt-4">
         <div className="w-full max-w-[min(100%,360px)]">
-          <div className="flex items-center justify-between text-[9px] font-medium text-slate-500 md:text-[10px]">
+          <div className="flex items-center justify-between text-[9px] font-medium text-slate-500 md:text-sm">
             <span>낮음</span>
             <span>중간</span>
             <span>높음</span>
@@ -986,7 +986,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
             style={{ background: GRADIENT_BACKGROUND }}
             aria-hidden
           />
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[9px] text-slate-400 md:mt-1.5 md:text-[10px]">
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[9px] text-slate-400 md:mt-1.5 md:text-sm">
             <span className="flex items-center gap-1">
               <span className="h-3 w-3 rounded-[3px] border border-slate-200" style={{ backgroundColor: BASE_REGION_FILL }} />
               데이터 없음
@@ -999,7 +999,7 @@ const MinimapHeatmapBase: React.FC<MinimapHeatmapProps> = ({
         </div>
       </div>
       {unmatchedRegions.length > 0 && (
-        <div className="mt-2 rounded-lg bg-amber-50 px-2 py-1.5 text-[10px] text-amber-700 md:mt-3 md:rounded-xl md:px-3 md:py-2 md:text-xs">
+        <div className="mt-2 rounded-sm bg-amber-50 px-2 py-1.5 text-sm text-amber-700 md:mt-3 md:rounded-none md:px-3 md:py-2 md:text-sm">
           {`SVG 매핑 누락: ${unmatchedRegions.join(', ')}`}
         </div>
       )}

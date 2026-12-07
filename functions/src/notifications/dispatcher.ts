@@ -6,6 +6,9 @@ import {onSchedule} from "firebase-functions/v2/scheduler";
 import {onTaskDispatched} from "firebase-functions/v2/tasks";
 import * as crypto from "crypto";
 import {loadReportingFeatureFlags} from "../runtimeConfig";
+import {isClosure, stillClosed} from "./closure";
+import {validShareId, publicationState} from "../share/status";
+import {PUBLIC_SITE_ORIGIN} from "../missingPersonSeo";
 
 const REGION = "asia-northeast3";
 const TARGET_QUEUE = `locations/${REGION}/functions/targetNotificationEventTask`;
@@ -46,7 +49,7 @@ export const deriveRegionCode = (label: unknown): string | null => {
 export const subscriptionMatchesEvent = (subscription: SubscriptionData, event: EventData): boolean => {
   if (subscription.pushEnabled !== true) return false;
   const targetUserIds = Array.isArray(event.targetUserIds) ? event.targetUserIds : [];
-  if (event.type === "notification_test") return targetUserIds.includes(subscription.userId);
+  if (event.type === "notification_test" || isClosure(event.type)) return targetUserIds.includes(subscription.userId);
   if (targetUserIds.length > 0) return targetUserIds.includes(subscription.userId);
   if (typeof event.ownerUid === "string" && event.ownerUid) return subscription.userId === event.ownerUid;
   const caseIds = Array.isArray(subscription.caseIds) ? subscription.caseIds : [];
@@ -72,8 +75,7 @@ export const buildNotificationContent = (event: EventData): {title: string; body
       : "/map";
   if (event.type === "notification_test") return {title: "MissingAlert 알림 테스트", body: "이 기기에서 안전 알림을 정상적으로 받을 수 있습니다.", link: "/alerts"};
   if (event.type === "report_needs_information") return {title: "제보 추가정보 요청", body: "운영자가 추가정보를 요청했습니다. 내 제보에서 내용을 확인해주세요.", link: "/reports"};
-  if (event.type === "case_found") return {title: "실종자 발견 안내", body: "구독한 사건이 발견 상태로 전환되었습니다.", link: `/missing/${encodeURIComponent(String(event.caseId || ""))}`};
-  if (event.type === "case_closed") return {title: "사건 알림 종료", body: "구독한 사건의 알림이 종료되었습니다.", link: `/missing/${encodeURIComponent(String(event.caseId || ""))}`};
+  if (isClosure(event.type)) return {title: "관심 사건 공개 종료", body: "공유 기록을 확인하고 해당 게시물과 전단지를 내려 주세요.", link: "/shares"};
   if (event.type === "report_confirmed") return {title: "관계기관 확인 제보", body: `${region} 일대 제보가 관계기관 확인 상태로 변경되었습니다.`, link: reportLink};
   if (event.type === "new_missing_case") return {title: "새로운 공식 실종 정보", body: `${region} 일대의 새로운 공식 실종 정보를 확인해주세요.`, link: `/missing/${encodeURIComponent(String(event.caseId || ""))}`};
   return {title: "새로운 검토 완료 제보", body: `${region} 일대에서 새로운 목격 제보가 공개되었습니다.`, link: reportLink};
@@ -118,10 +120,14 @@ export const materializeNotificationEvent = async (
     return {targeted: 0, existing: 0};
   }
   await eventRef.set({status: "targeting", targetingStartedAt: FieldValue.serverTimestamp()}, {merge: true});
-  const subscriptions = await db.collection("notificationSubscriptions").where("pushEnabled", "==", true).limit(5000).get();
+  const collection = db.collection("notificationSubscriptions");
+  const recipients = Array.isArray(event.targetUserIds) ? event.targetUserIds.filter((uid:unknown) => typeof uid === "string" && !!uid && !uid.includes("/")) : [];
+  const subscriptions = isClosure(event.type) ?
+    (recipients.length ? await db.getAll(...recipients.map(uid => collection.doc(uid))) : []) :
+    (await collection.where("pushEnabled", "==", true).limit(5000).get()).docs;
   let targeted = 0;
   let existing = 0;
-  for (const document of subscriptions.docs) {
+  for (const document of subscriptions) {
     const subscription = {...document.data(), userId: document.id};
     if (!subscriptionMatchesEvent(subscription, event)) continue;
     const deliveryId = hash(`${document.id}|${event.type}|${event.caseId || ""}|${event.reportId || ""}|fcm`);
@@ -232,13 +238,39 @@ export const deliverNotificationTask = onTaskDispatched({
     await deliveryRef.set({status: "permanent_failed", lastErrorCode: "NO_ACTIVE_TOKEN", updatedAt: Timestamp.now()}, {merge: true});
     return;
   }
-  const content = buildNotificationContent(eventSnapshot.data() || {});
-  await deliveryRef.set({status: "sending", attempts: FieldValue.increment(1), updatedAt: Timestamp.now()}, {merge: true});
+  const event = eventSnapshot.data() || {};
+  const content = buildNotificationContent(event);
+  const claimed = await db.runTransaction(async tx => {
+    const current = (await tx.get(deliveryRef)).data();
+    if (!current || ["sent","permanent_failed","suppressed"].includes(current.status)) return false;
+    if (current.status === "sending" && current.updatedAt?.toMillis() > Date.now()-120000) throw Error("DELIVERY_IN_PROGRESS");
+    const subscription = await tx.get(db.collection("notificationSubscriptions").doc(userId));
+    let allowed = subscriptionMatchesEvent({...subscription.data(),userId},event);
+    if (isClosure(event.type) || event.type === "new_missing_case") {
+      if (!validShareId(event.caseId)) allowed=false;
+      else {
+        const data = (await tx.get(db.collection("missingPersons").doc(event.caseId))).data();
+        allowed = allowed && (isClosure(event.type) ? stillClosed(data) : publicationState(data)==="active");
+      }
+    }
+    if (!allowed) {
+      tx.update(deliveryRef,{status:"suppressed",suppressionCode:"NO_LONGER_ELIGIBLE",updatedAt:Timestamp.now()});
+      return false;
+    }
+    tx.update(deliveryRef,{status: "sending", attempts: FieldValue.increment(1), updatedAt: Timestamp.now()});
+    return true;
+  });
+  if (!claimed) return;
+  const remaining = tokens.filter(token => !delivery.sentTokenHashes?.includes(hash(token)));
+  if (!remaining.length) {
+    await deliveryRef.update({status:"sent",sentAt:Timestamp.now(),updatedAt:Timestamp.now()});
+    return;
+  }
   const result = await admin.messaging().sendEachForMulticast({
-    tokens,
+    tokens: remaining,
     notification: {title: content.title, body: content.body},
     data: {eventId, link: content.link, type: String(eventSnapshot.data()?.type || "")},
-    webpush: {fcmOptions: {link: content.link}},
+    webpush: {fcmOptions: {link: new URL(content.link,PUBLIC_SITE_ORIGIN).href},notification:{tag:hash(eventId+"|"+deliveryId)}},
   });
   const invalidTokens = new Set<string>();
   let transientFailure = false;
@@ -249,7 +281,7 @@ export const deliverNotificationTask = onTaskDispatched({
   )).slice(0, 10);
   result.responses.forEach((response, index) => {
     const code = response.error?.code || "";
-    if (PERMANENT_CODES.has(code)) invalidTokens.add(tokens[index]);
+    if (PERMANENT_CODES.has(code)) invalidTokens.add(remaining[index]);
     if (TRANSIENT_CODES.has(code)) transientFailure = true;
   });
   if (invalidTokens.size > 0 && tokenSnapshot.exists) {
@@ -258,7 +290,8 @@ export const deliverNotificationTask = onTaskDispatched({
   }
   if (transientFailure || (result.failureCount > 0 && result.successCount === 0 && invalidTokens.size === 0)) {
     console.error("[NotificationDelivery] FCM send failed", {eventId, deliveryId, providerErrorCodes});
-    await deliveryRef.set({status: "retrying", lastErrorCode: "FCM_TRANSIENT_FAILURE", providerErrorCodes, successCount: result.successCount, failureCount: result.failureCount, updatedAt: Timestamp.now()}, {merge: true});
+    const sent = remaining.filter((_,i)=>result.responses[i].success).map(hash);
+    await deliveryRef.set({status: "retrying", ...(sent.length ? {sentTokenHashes:FieldValue.arrayUnion(...sent)} : {}), lastErrorCode: "FCM_TRANSIENT_FAILURE", providerErrorCodes, successCount: result.successCount, failureCount: result.failureCount, updatedAt: Timestamp.now()}, {merge: true});
     throw new Error("FCM_TRANSIENT_FAILURE");
   }
   await deliveryRef.set({

@@ -1,3 +1,4 @@
+import '../../styles/components/admin-surfaces.css';
 import React, { useState, useEffect } from 'react';
 import { Plus, Edit2, Trash2, Eye, EyeOff, AlertTriangle, Info } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -63,8 +64,8 @@ export default function AnnouncementsTab() {
 
   if (loading) {
     return (
-      <div style={{ textAlign: 'center', padding: '40px' }}>
-        <p style={{ color: '#7f8c8d' }}>공지사항을 불러오는 중...</p>
+      <div className="c-admin-surface-44d2e734" >
+        <p className="c-admin-surface-5f0b0fa3" >공지사항을 불러오는 중...</p>
       </div>
     );
   }
@@ -72,28 +73,16 @@ export default function AnnouncementsTab() {
   return (
     <div>
       {/* 헤더 */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
+      <div className="c-admin-surface-8f530d8b" >
         <div>
-          <h3 style={{ margin: 0, fontSize: '20px', color: '#2c3e50' }}>공지사항 관리</h3>
-          <p style={{ margin: '4px 0 0 0', fontSize: '14px', color: '#7f8c8d' }}>
+          <h3 className="c-admin-surface-f9580bc5" >공지사항 관리</h3>
+          <p className="c-admin-surface-f94757e5" >
             총 {announcements.length}개의 공지사항
           </p>
         </div>
         <button
           onClick={handleCreate}
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            padding: '10px 20px',
-            backgroundColor: '#3498db',
-            color: 'white',
-            border: 'none',
-            borderRadius: '8px',
-            cursor: 'pointer',
-            fontSize: '14px',
-            fontWeight: 'bold'
-          }}
+          className="c-admin-surface-25856141"
         >
           <Plus size={18} />
           새 공지사항
@@ -102,23 +91,17 @@ export default function AnnouncementsTab() {
 
       {/* 공지사항 목록 */}
       {announcements.length === 0 ? (
-        <div style={{
-          textAlign: 'center',
-          padding: '60px 20px',
-          backgroundColor: 'white',
-          borderRadius: '12px',
-          border: '2px dashed #e0e0e0'
-        }}>
-          <Info size={48} color="#bdc3c7" style={{ marginBottom: '16px' }} />
-          <p style={{ color: '#7f8c8d', fontSize: '16px', margin: 0 }}>
+        <div className="c-admin-surface-a7c923d1" >
+          <Info size={48} color="var(--portal-slate-500)" className="c-admin-surface-29b7980a"  />
+          <p className="c-admin-surface-3c80d66e" >
             등록된 공지사항이 없습니다
           </p>
-          <p style={{ color: '#bdc3c7', fontSize: '14px', marginTop: '8px' }}>
+          <p className="c-admin-surface-6eec465c" >
             새 공지사항 버튼을 클릭하여 공지를 추가하세요
           </p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+        <div className="c-admin-surface-a4aea48c" >
           {announcements.map((announcement) => (
             <AnnouncementCard
               key={announcement.id}
@@ -161,21 +144,9 @@ function AnnouncementCard({ announcement, onEdit, onDelete, onToggleActive }: An
   const isWarning = announcement.type === 'warning';
 
   return (
-    <div style={{
-      backgroundColor: 'white',
-      padding: '20px',
-      borderRadius: '12px',
-      border: '1px solid #e0e0e0',
-      display: 'flex',
-      alignItems: 'center',
-      gap: '16px'
-    }}>
+    <div className="c-admin-surface-57d1fd62" >
       {/* 타입 아이콘 */}
-      <div style={{
-        padding: '12px',
-        borderRadius: '8px',
-        backgroundColor: isWarning ? '#fff3cd' : '#d1ecf1'
-      }}>
+      <div className="c-admin-surface-59a62059" style={{backgroundColor: isWarning ? '#fff3cd' : '#d1ecf1'}}>
         {isWarning ? (
           <AlertTriangle size={24} color="#856404" />
         ) : (
@@ -184,102 +155,48 @@ function AnnouncementCard({ announcement, onEdit, onDelete, onToggleActive }: An
       </div>
 
       {/* 내용 */}
-      <div style={{ flex: 1 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-          <span style={{
-            fontSize: '12px',
-            padding: '4px 8px',
-            borderRadius: '4px',
-            backgroundColor: isWarning ? '#ffc107' : '#17a2b8',
-            color: 'white',
-            fontWeight: 'bold'
-          }}>
+      <div className="c-admin-surface-634a28be" >
+        <div className="c-admin-surface-e23d3b45" >
+          <span className="c-admin-surface-9ddbaae5" style={{backgroundColor: isWarning ? '#ffc107' : '#17a2b8'}}>
             {isWarning ? '경고' : '정보'}
           </span>
-          <span style={{
-            fontSize: '12px',
-            padding: '4px 8px',
-            borderRadius: '4px',
-            backgroundColor: announcement.active ? '#28a745' : '#6c757d',
-            color: 'white',
-            fontWeight: 'bold'
-          }}>
+          <span className="c-admin-surface-9ddbaae5" style={{backgroundColor: announcement.active ? '#28a745' : '#6c757d'}}>
             {announcement.active ? '활성' : '비활성'}
           </span>
-          <span style={{
-            fontSize: '12px',
-            padding: '4px 8px',
-            borderRadius: '4px',
-            backgroundColor: announcement.displayType === 'popup' ? '#9b59b6' : announcement.displayType === 'both' ? '#e67e22' : '#3498db',
-            color: 'white',
-            fontWeight: 'bold'
-          }}>
+          <span className="c-admin-surface-9ddbaae5" style={{backgroundColor: announcement.displayType === 'popup' ? '#9b59b6' : announcement.displayType === 'both' ? '#8a5200' : 'var(--portal-navy-800)'}}>
             {announcement.displayType === 'banner' ? '배너' : announcement.displayType === 'popup' ? '팝업' : '배너+팝업'}
           </span>
-          <span style={{ fontSize: '12px', color: '#7f8c8d' }}>
+          <span className="c-admin-surface-7518515b" >
             우선순위: {announcement.priority}
           </span>
         </div>
-        <p style={{ margin: 0, fontSize: '15px', color: '#2c3e50' }}>
+        <p className="c-admin-surface-eebf0c8b" >
           {announcement.text}
         </p>
-        <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#95a5a6' }}>
+        <p className="c-admin-surface-f94757e5" >
           작성일: {announcement.createdAt.toDate().toLocaleString('ko-KR')}
         </p>
       </div>
 
       {/* 액션 버튼 */}
-      <div style={{ display: 'flex', gap: '8px' }}>
+      <div className="c-admin-surface-b9b7b537" >
         <button
           onClick={() => onToggleActive(announcement.id, announcement.active)}
-          style={{
-            padding: '8px 12px',
-            backgroundColor: announcement.active ? '#ffc107' : '#28a745',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px'
-          }}
+          className="c-admin-surface-cfb78380" style={{backgroundColor: announcement.active ? '#ffc107' : '#28a745'}}
           title={announcement.active ? '비활성화' : '활성화'}
         >
           {announcement.active ? <EyeOff size={14} /> : <Eye size={14} />}
         </button>
         <button
           onClick={() => onEdit(announcement)}
-          style={{
-            padding: '8px 12px',
-            backgroundColor: '#3498db',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px'
-          }}
+          className="c-admin-surface-54e3c4df"
           title="수정"
         >
           <Edit2 size={14} />
         </button>
         <button
           onClick={() => onDelete(announcement.id)}
-          style={{
-            padding: '8px 12px',
-            backgroundColor: '#e74c3c',
-            color: 'white',
-            border: 'none',
-            borderRadius: '6px',
-            cursor: 'pointer',
-            fontSize: '12px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '4px'
-          }}
+          className="c-admin-surface-35ec9342"
           title="삭제"
         >
           <Trash2 size={14} />
@@ -360,40 +277,21 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 3000
-      }}
+      className="c-admin-surface-ec1609b8"
       onClick={onClose}
     >
       <div
-        style={{
-          backgroundColor: 'white',
-          borderRadius: '12px',
-          padding: '24px',
-          maxWidth: '600px',
-          width: '90%',
-          maxHeight: '90vh',
-          overflow: 'auto'
-        }}
+        className="c-admin-surface-ae43c900"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 style={{ margin: '0 0 20px 0', fontSize: '20px', color: '#2c3e50' }}>
+        <h3 className="c-admin-surface-dc3f9302" >
           {announcement ? '공지사항 수정' : '새 공지사항 작성'}
         </h3>
 
         <form onSubmit={handleSubmit}>
           {/* 공지 내용 */}
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 'bold', color: '#2c3e50' }}>
+          <div className="c-admin-surface-29b7980a" >
+            <label className="c-admin-surface-2d1bff8b" >
               공지 내용 *
             </label>
             <textarea
@@ -401,26 +299,18 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
               onChange={(e) => setText(e.target.value)}
               placeholder="공지사항 내용을 입력하세요"
               rows={4}
-              style={{
-                width: '100%',
-                padding: '12px',
-                border: '1px solid #ddd',
-                borderRadius: '8px',
-                fontSize: '14px',
-                fontFamily: 'inherit',
-                resize: 'vertical'
-              }}
+              className="c-admin-surface-e389de09"
               required
             />
           </div>
 
           {/* 타입 선택 */}
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 'bold', color: '#2c3e50' }}>
+          <div className="c-admin-surface-29b7980a" >
+            <label className="c-admin-surface-2d1bff8b" >
               타입 *
             </label>
-            <div style={{ display: 'flex', gap: '12px' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+            <div className="c-admin-surface-8f624a55" >
+              <label className="c-admin-surface-a6f65e4a" >
                 <input
                   type="radio"
                   name="type"
@@ -431,7 +321,7 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
                 <Info size={16} color="#17a2b8" />
                 <span>정보</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <label className="c-admin-surface-a6f65e4a" >
                 <input
                   type="radio"
                   name="type"
@@ -446,12 +336,12 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
           </div>
 
           {/* 표시 방식 선택 */}
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 'bold', color: '#2c3e50' }}>
+          <div className="c-admin-surface-29b7980a" >
+            <label className="c-admin-surface-2d1bff8b" >
               표시 방식 *
             </label>
-            <div style={{ display: 'flex', gap: '12px', flexDirection: 'column' }}>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+            <div className="c-admin-surface-69ac017e" >
+              <label className="c-admin-surface-a6f65e4a" >
                 <input
                   type="radio"
                   name="displayType"
@@ -461,7 +351,7 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
                 />
                 <span>배너만 (하단 슬라이드 배너)</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <label className="c-admin-surface-a6f65e4a" >
                 <input
                   type="radio"
                   name="displayType"
@@ -471,7 +361,7 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
                 />
                 <span>팝업만 (중앙 팝업 창)</span>
               </label>
-              <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+              <label className="c-admin-surface-a6f65e4a" >
                 <input
                   type="radio"
                   name="displayType"
@@ -487,8 +377,8 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
           {/* 팝업 전용 옵션 */}
           {(displayType === 'popup' || displayType === 'both') && (
             <>
-              <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 'bold', color: '#2c3e50' }}>
+              <div className="c-admin-surface-29b7980a" >
+                <label className="c-admin-surface-2d1bff8b" >
                   팝업 제목 (선택사항)
                 </label>
                 <input
@@ -496,18 +386,12 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
                   value={popupTitle}
                   onChange={(e) => setPopupTitle(e.target.value)}
                   placeholder="미입력 시 기본 제목 사용"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '1px solid #ddd',
-                    borderRadius: '8px',
-                    fontSize: '14px'
-                  }}
+                  className="c-admin-surface-309d4075"
                 />
               </div>
 
-              <div style={{ marginBottom: '16px' }}>
-                <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 'bold', color: '#2c3e50' }}>
+              <div className="c-admin-surface-29b7980a" >
+                <label className="c-admin-surface-2d1bff8b" >
                   팝업 버튼 텍스트
                 </label>
                 <input
@@ -515,21 +399,15 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
                   value={popupButtonText}
                   onChange={(e) => setPopupButtonText(e.target.value)}
                   placeholder="확인"
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: '1px solid #ddd',
-                    borderRadius: '8px',
-                    fontSize: '14px'
-                  }}
+                  className="c-admin-surface-309d4075"
                 />
               </div>
             </>
           )}
 
           {/* 우선순위 */}
-          <div style={{ marginBottom: '16px' }}>
-            <label style={{ display: 'block', marginBottom: '8px', fontSize: '14px', fontWeight: 'bold', color: '#2c3e50' }}>
+          <div className="c-admin-surface-29b7980a" >
+            <label className="c-admin-surface-2d1bff8b" >
               우선순위 (낮을수록 먼저 표시)
             </label>
             <input
@@ -537,61 +415,36 @@ function AnnouncementModal({ announcement, onClose, onSuccess }: AnnouncementMod
               value={priority}
               onChange={(e) => setPriority(Number(e.target.value))}
               min={1}
-              style={{
-                width: '100%',
-                padding: '12px',
-                border: '1px solid #ddd',
-                borderRadius: '8px',
-                fontSize: '14px'
-              }}
+              className="c-admin-surface-309d4075"
             />
           </div>
 
           {/* 활성화 여부 */}
-          <div style={{ marginBottom: '24px' }}>
-            <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer' }}>
+          <div className="c-admin-surface-eb473949" >
+            <label className="c-admin-surface-a6f65e4a" >
               <input
                 type="checkbox"
                 checked={active}
                 onChange={(e) => setActive(e.target.checked)}
               />
-              <span style={{ fontSize: '14px', color: '#2c3e50' }}>활성화 (체크 시 바로 사용자에게 표시)</span>
+              <span className="c-admin-surface-8dbc0bd5" >활성화 (체크 시 바로 사용자에게 표시)</span>
             </label>
           </div>
 
           {/* 버튼 */}
-          <div style={{ display: 'flex', gap: '12px', justifyContent: 'flex-end' }}>
+          <div className="c-admin-surface-a8904c7c" >
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              style={{
-                padding: '10px 20px',
-                backgroundColor: '#95a5a6',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                fontSize: '14px',
-                opacity: submitting ? 0.6 : 1
-              }}
+              className="c-admin-surface-dea78218" style={{cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.6 : 1}}
             >
               취소
             </button>
             <button
               type="submit"
               disabled={submitting}
-              style={{
-                padding: '10px 20px',
-                backgroundColor: '#3498db',
-                color: 'white',
-                border: 'none',
-                borderRadius: '8px',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                fontSize: '14px',
-                fontWeight: 'bold',
-                opacity: submitting ? 0.6 : 1
-              }}
+              className="c-admin-surface-bc3fd705" style={{cursor: submitting ? 'not-allowed' : 'pointer', opacity: submitting ? 0.6 : 1}}
             >
               {submitting ? '처리 중...' : (announcement ? '수정' : '생성')}
             </button>

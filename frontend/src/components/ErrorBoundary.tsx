@@ -64,7 +64,7 @@ class ErrorBoundary extends Component<Props, State> {
       // 기본 fallback UI
       return (
         <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white rounded-lg shadow-lg p-6">
+          <div className="max-w-md w-full bg-white rounded-sm  p-6">
             <div className="flex items-center gap-3 text-red-600 mb-4">
               <AlertTriangle size={32} />
               <h1 className="text-xl font-bold">문제가 발생했습니다</h1>
@@ -80,7 +80,7 @@ class ErrorBoundary extends Component<Props, State> {
                 <summary className="cursor-pointer font-semibold text-gray-800 mb-2">
                   에러 상세 정보 (개발 모드)
                 </summary>
-                <pre className="text-xs text-red-600 overflow-auto">
+                <pre className="text-sm text-red-600 overflow-auto">
                   {this.state.error.toString()}
                   {this.state.errorInfo?.componentStack}
                 </pre>
@@ -90,13 +90,13 @@ class ErrorBoundary extends Component<Props, State> {
             <div className="flex gap-3">
               <button
                 onClick={this.handleReset}
-                className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-lg hover:bg-gray-300 transition-colors"
+                className="flex-1 px-4 py-2 bg-gray-200 text-gray-800 rounded-sm hover:bg-gray-300 transition-colors"
               >
                 다시 시도
               </button>
               <button
                 onClick={() => window.location.reload()}
-                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors"
+                className="flex-1 px-4 py-2 bg-red-600 text-white rounded-sm hover:bg-red-700 transition-colors"
               >
                 페이지 새로고침
               </button>

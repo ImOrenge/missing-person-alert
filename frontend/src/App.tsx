@@ -1,14 +1,14 @@
+import { hasPrivateInput } from './features/search/use-search-state';
+import { trackConversion } from './services/conversions';
+import './styles/components/app-notices.css';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import { UserCircle, Plus, FileText, Shield } from 'lucide-react';
-import EmergencyMap from './components/EmergencyMap';
+import { Plus, FileText } from 'lucide-react';
+import EmergencyMap from './components/DeferredEmergencyMap';
 import Sidebar from './components/Sidebar';
 import FilterPanel from './components/FilterPanel';
-import AdminDashboard from './components/AdminDashboard';
 import LoginModal from './components/LoginModal';
-import UserProfileModal from './components/UserProfileModal';
 import AnnouncementBanner from './components/AnnouncementBanner';
 import AnnouncementPopup from './components/AnnouncementPopup';
-import StatisticsModal from './components/StatisticsModal';
 import { useEmergencyStore } from './stores/emergencyStore';
 import { ToastContainer, toast } from 'react-toastify';
 import { onAuthChange, logout as firebaseLogout } from './services/firebase';
@@ -23,48 +23,71 @@ import { detachFcmToken, getLocalTokenState } from './services/userTokenService'
 import { usePushNotifications, PUSH_PROMPT_STORAGE_KEY } from './hooks/usePushNotifications';
 import { useApiData } from './hooks/useApiData';
 import { getRegionStatsUpdateInfo } from './services/regionStatsService';
-import { useGuestId } from './hooks/useGuestId';
-import { setAnalyticsGuestId, setAnalyticsAuthenticatedUser, logCustomEvent, logLoginEvent, logLogoutEvent } from './services/analyticsService';
+import { logCustomEvent, logLoginEvent, logLogoutEvent } from './services/analyticsService';
 import { logger } from './utils/logger';
-import { cacheMissingPersons, hydrateMissingPersonsFromCache, cacheAnnouncements } from './utils/offlineCache';
+import { clearLegacyPrivateCache, cacheAnnouncements } from './utils/offlineCache';
 import { hasUndismissedPopupForToday } from './utils/announcementPopupStorage';
-import type { MissingPerson, MissingPersonStatus } from './types';
+import type { MissingPersonType } from './types';
 import { useActiveSessionTracker } from './hooks/useActiveSessionTracker';
 import { DesktopGridView } from './components/DesktopGridView';
 import DashboardHome from './components/DashboardHome';
 import CommunityFeed from './components/CommunityFeed';
 import PageShell from './components/PageShell';
+import ServiceAccessPanel from './components/layout/ServiceAccessPanel';
 import NewsPage from './components/news/NewsPage';
 import { useNewsFeed } from './hooks/useNewsFeed';
 import { getPathForView, getViewFromLocation, stripInternalTrackingParams } from './app-routing/route-contract';
+import publicMetadata from './app-routing/public-metadata.json';
 import type { AppView } from './app-routing/route-contract';
 import { useUiFeatureFlags } from './hooks/useUiFeatureFlags';
 import EmergencySiteAlert from './components/alerts/EmergencySiteAlert';
 import MobileNavigation from './components/layout/MobileNavigation';
 import SearchPage from './features/search/SearchPage';
 import ExplorePage from './features/explore/ExplorePage';
-import ReportWizard from './features/reports/ReportWizard';
-import OwnReportsPage from './features/reports/OwnReportsPage';
-import ReportsModerationV2 from './features/admin/reports/ReportsModerationV2';
-import AlertSubscriptionsPage from './features/alerts/AlertSubscriptionsPage';
+import { EXPLORE_NAVIGATION } from './features/explore/use-explore-state';
+import { allTypes } from './features/explore/explore-cases';
 import DashboardPersonalizationPanel from './features/dashboard/DashboardPersonalizationPanel';
 import { useSiteBanners } from './hooks/useSiteBanners';
-import BannerOperationsV2 from './features/admin/banners/BannerOperationsV2';
-import ProfileHubPage from './features/profile/ProfileHubPage';
 import PrivacyPolicyPage from './features/privacy/PrivacyPolicyPage';
 import GlobalHeader from './components/layout/GlobalHeader';
+import ShareHistory, {ShareNotice} from './features/shares/ShareHistory';
+import {AccessibilityPage, SimpleHome, useAccessibility} from './features/accessibility/Accessibility';
 import PublicReportsPage from './features/reports/PublicReportsPage';
-import PublicStatisticsPage from './features/statistics/PublicStatisticsPage';
 import type {StatisticsCategoryKey} from './features/statistics/types';
-import PublicImpactPage from './features/impact/PublicImpactPage';
+import TransparencyPage from './features/about/TransparencyPage';
 import PublicDataAboutPage from './features/about/PublicDataAboutPage';
-import PublicDataOperations from './features/admin/public-data/PublicDataOperations';
+
+const AdminDashboard = React.lazy(() => import('./components/AdminDashboard'));
+const StatisticsModal = React.lazy(() => import('./components/StatisticsModal'));
+const ReportsModerationV2 = React.lazy(() => import('./features/admin/reports/ReportsModerationV2'));
+const BannerOperationsV2 = React.lazy(() => import('./features/admin/banners/BannerOperationsV2'));
+const PublicDataOperations = React.lazy(() => import('./features/admin/public-data/PublicDataOperations'));
+const PublicStatisticsPage = React.lazy(() => import('./features/statistics/PublicStatisticsPage'));
+const PublicImpactPage = React.lazy(() => import('./features/impact/PublicImpactPage'));
+const ParticipationPage = React.lazy(() => import('./features/display/ParticipationPage'));
+const Spotlight = React.lazy(() => import('./features/display/Spotlight'));
+const BoardPage = React.lazy(() => import('./features/display/BoardPage'));
+const FlyerPage = React.lazy(() => import('./features/flyer/FlyerPage'));
+const ProfileHubPage = React.lazy(() => import('./features/profile/ProfileHubPage'));
+const UserProfileModal = React.lazy(() => import('./components/UserProfileModal'));
+const ReportWizard = React.lazy(() => import('./features/reports/ReportWizard'));
+const OwnReportsPage = React.lazy(() => import('./features/reports/OwnReportsPage'));
+const AlertSubscriptionsPage = React.lazy(() => import('./features/alerts/AlertSubscriptionsPage'));
 
 const GRID_VIEW_PREF_KEY = 'missing_person_desktop_grid_view';
 const INSTALL_PROMPT_DISMISSED_KEY = 'missing_person_install_prompt_snooze_until';
 const INSTALL_PROMPT_SNOOZE_DURATION_MS = 7 * 24 * 60 * 60 * 1000;
 
 function App() {
+  // The TV opens its own document, without portal subscriptions, banners or modals.
+  if (getViewFromLocation() === 'display') {
+    return <React.Suspense fallback={<p role="status">게시판을 준비하고 있습니다.</p>}><BoardPage /></React.Suspense>;
+  }
+  return <PortalApp />;
+}
+
+function PortalApp() {
+  const accessibility = useAccessibility();
   const [activeView, setActiveView] = useState<AppView>(getViewFromLocation);
   const [showSidebar, setShowSidebar] = useState(true);
   const [showFilters, setShowFilters] = useState(false);
@@ -87,19 +110,22 @@ function App() {
   const [statsUpdatedAt, setStatsUpdatedAt] = useState<number | undefined>(undefined);
   const [showGridView, setShowGridView] = useState(false);
   const [communityPersonId, setCommunityPersonId] = useState<string | null>(null);
+  const [communityWriting, setCommunityWriting] = useState(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('mode') === 'write'
+  );
+  const [communityItemId, setCommunityItemId] = useState<string | null>(null);
   const dashboardNews = useNewsFeed({ limit: 5, enabled: activeView === 'dashboard' });
-  const { flags: uiFlags } = useUiFeatureFlags();
+  const { flags: uiFlags, loading: flagsLoading, unavailable: flagsUnavailable } = useUiFeatureFlags();
   const caseSourceTraceEnabled = uiFlags.case_source_trace_enabled || process.env.REACT_APP_CASE_SOURCE_TRACE_ENABLED === 'true';
   const publicStatisticsEnabled = uiFlags.public_statistics_enabled || process.env.REACT_APP_PUBLIC_STATISTICS_ENABLED === 'true';
   const publicImpactEnabled = uiFlags.public_impact_enabled || process.env.REACT_APP_PUBLIC_IMPACT_ENABLED === 'true';
   const publicDataAdminEnabled = uiFlags.public_data_admin_enabled || process.env.REACT_APP_PUBLIC_DATA_ADMIN_ENABLED === 'true';
   const siteBanners = useSiteBanners(uiFlags.emergency_banner_v2_enabled);
 
-  const { hasLoadedPersons } = useApiData();
-  useActiveSessionTracker(currentUser);
+  const { hasLoadedPersons, isConnected, totalCount: missingPersonTotalCount, capped: missingPersonSnapshotCapped } = useApiData();
+  useActiveSessionTracker(Boolean(currentUser));
 
   const missingPersons = useEmergencyStore(state => state.missingPersons);
-  const setMissingPersons = useEmergencyStore(state => state.setMissingPersons);
   const filteredPersons = useEmergencyStore(state => state.getFilteredPersons());
   const setSelectedPersonId = useEmergencyStore(state => state.setSelectedPersonId);
   const setHoveredPersonId = useEmergencyStore(state => state.setHoveredPersonId);
@@ -114,7 +140,6 @@ function App() {
     disablePush,
     syncExistingToken
   } = usePushNotifications(currentUser);
-  const { guestIdInfo, userType } = useGuestId(currentUser);
   const [pendingPersonId, setPendingPersonId] = useState<string | null>(null);
   const pendingPersonReasonRef = useRef<'deeplink' | 'notification' | null>(null);
   const newAlertProcessingRef = useRef(false);
@@ -127,13 +152,19 @@ function App() {
     [bannerAnnouncements]
   );
 
-  const navigateTo = useCallback((view: AppView, personId?: string, replace = false) => {
-    const nextUrl = getPathForView(view, personId);
+  const navigateTo = useCallback((view: AppView, personId?: string, replace = false, itemId?: string, writing = false) => {
+    const path = getPathForView(view, personId, itemId);
+    const nextUrl = writing ? path + (path.includes('?') ? '&' : '?') + 'mode=write' : path;
+    setCommunityWriting(view === 'community' && writing);
     if (typeof window !== 'undefined') {
       const method = replace ? 'replaceState' : 'pushState';
-      window.history[method]({}, document.title, nextUrl);
+      const visit = view === 'community' && window.location.pathname === '/community'
+        ? window.history.state?.portalVisit : undefined;
+      window.history[method](visit ? { portalVisit: visit } : {}, document.title, nextUrl);
+      if (view === 'map') window.dispatchEvent(new Event(EXPLORE_NAVIGATION));
     }
     setCommunityPersonId(view === 'community' ? personId || null : null);
+    setCommunityItemId(view === 'community' ? itemId || null : null);
     setActiveView(view);
   }, []);
 
@@ -164,7 +195,9 @@ function App() {
       const nextView = getViewFromLocation();
       const params = new URLSearchParams(window.location.search);
       setActiveView(nextView);
+      setCommunityWriting(nextView === 'community' && params.get('mode') === 'write');
       setCommunityPersonId(nextView === 'community' ? params.get('personId') : null);
+      setCommunityItemId(nextView === 'community' ? params.get('itemId') : null);
       const personId = params.get('personId');
       if (personId && (nextView === 'map' || nextView === 'community')) {
         setPendingPersonId(personId);
@@ -181,15 +214,11 @@ function App() {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
     if (params.get('utm_source') !== 'organic' || params.get('utm_medium') !== 'seo') return;
-    const personId = params.get('personId') || '';
-    const sessionKey = `seo_landing:${personId || window.location.pathname}`;
-    if (window.sessionStorage.getItem(sessionKey)) return;
-    logCustomEvent('seo_app_landing', {
-      campaign: params.get('utm_campaign') || 'missing_detail',
-      content: params.get('utm_content') || 'unknown',
-      landing_path: window.location.pathname
-    });
-    window.sessionStorage.setItem(sessionKey, '1');
+    try {
+      if (sessionStorage.getItem('seo_landing')) return;
+      sessionStorage.setItem('seo_landing', '1');
+    } catch { /* Storage can be unavailable. */ }
+    logCustomEvent('seo_app_landing');
   }, []);
 
   useEffect(() => {
@@ -203,47 +232,46 @@ function App() {
   useEffect(() => {
     if (typeof document === 'undefined') return;
     const hasFunctionalState = typeof window !== 'undefined' && window.location.search.length > 0;
-    const indexableView = activeView === 'dashboard' || activeView === 'map' || activeView === 'about-data'
+    const indexableView = activeView === 'dashboard' || activeView === 'map' || activeView === 'about-data' || activeView === 'transparency'
+      || (activeView === 'alerts' && !currentUser)
       || (activeView === 'statistics' && publicStatisticsEnabled)
       || (activeView === 'impact' && publicImpactEnabled);
     const indexable = indexableView && !hasFunctionalState;
     const canonicalPath = getPathForView(activeView).split('?')[0];
     const titles: Partial<Record<AppView, string>> = {
-      dashboard: 'MissingAlert | 실종자 공식정보·지도·제보',
       search: '실종자 통합 검색 | MissingAlert',
-      map: '전국 실종자 지도 | MissingAlert',
       reports: '내 제보 | MissingAlert',
       report: '안전한 제보 접수 | MissingAlert',
-      alerts: '지역·사건 알림 설정 | MissingAlert',
       admin: '운영자 검토 | MissingAlert',
       profile: '내 정보 | MissingAlert',
       privacy: '개인정보 처리방침 | MissingAlert',
-      statistics: '경찰청 연도별 실종 통계 | MissingAlert',
-      impact: '공익성과와 측정 방법론 | MissingAlert',
-      'about-data': '공공데이터 출처·처리 방법 | MissingAlert',
+      spotlight: '장기 실종자 | MissingAlert',
+      participate: '시민 참여 | MissingAlert',
+      widget: '홈페이지 위젯 만들기 | MissingAlert',
+      flyer: 'QR 전단지 | MissingAlert',
+      shares: '공유 내역 | MissingAlert',
+      accessibility: '화면·음성 설정 | MissingAlert',
     };
-    const descriptions: Partial<Record<AppView, string>> = {
-      dashboard: '전국 실종자 현황을 지도와 목록에서 확인하고 경찰청 공개정보의 출처와 최근 확인 시각을 살펴보세요.',
-      map: '현재 공개 수색 중인 공식 사건을 전국 지도와 목록에서 확인하세요.',
-      statistics: '경찰청 공공데이터의 연도별 실종 신고·발견·미발견 통계와 산정 기준을 확인하세요.',
-      impact: '공개 실종정보의 노출·상세조회·공유·공식 경로 이동을 승인된 월별 집계와 방법론으로 확인하세요.',
-      'about-data': 'MissingAlert가 경찰청 공개정보를 확인·정규화·공개하고 종결 정보와 개인정보를 보호하는 방법을 설명합니다.',
-    };
-    document.title = titles[activeView] || 'MissingAlert';
-    const description = descriptions[activeView] || 'MissingAlert에서 경찰청 공개정보 기반 실종자 현황과 안전한 제보 경로를 확인하세요.';
+    const metadata = publicMetadata[canonicalPath as keyof typeof publicMetadata];
+    document.title = metadata?.title || titles[activeView] || 'MissingAlert';
+    const description = metadata?.description || 'MissingAlert에서 경찰청 공개정보 기반 실종자 현황과 안전한 제보 경로를 확인하세요.';
     const descriptionMeta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
     descriptionMeta?.setAttribute('content', description);
     const robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]');
     robots?.setAttribute('content', indexable ? 'index,follow,max-image-preview:large' : 'noindex,follow,noarchive');
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonical?.href && new URL(canonical.href).pathname !== canonicalPath) document.getElementById('public-page-schema')?.remove();
     canonical?.setAttribute('href', `https://missingalert.kr${canonicalPath}`);
     const ogTitle = document.querySelector<HTMLMetaElement>('meta[property="og:title"]');
     const ogDescription = document.querySelector<HTMLMetaElement>('meta[property="og:description"]');
     const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
-    ogTitle?.setAttribute('content', document.title);
+    const socialTitle = activeView === 'dashboard' ? publicMetadata['/'].ogTitle : document.title;
+    ogTitle?.setAttribute('content', socialTitle);
+    document.querySelector('meta[name="twitter:title"]')?.setAttribute('content', socialTitle);
+    document.querySelector('meta[name="twitter:description"]')?.setAttribute('content', description);
     ogDescription?.setAttribute('content', description);
     ogUrl?.setAttribute('content', `https://missingalert.kr${canonicalPath}`);
-  }, [activeView, publicImpactEnabled, publicStatisticsEnabled]);
+  }, [activeView, currentUser, publicImpactEnabled, publicStatisticsEnabled]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -286,36 +314,7 @@ function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (missingPersons.length === 0) {
-      const cached = hydrateMissingPersonsFromCache();
-      if (cached && cached.length > 0) {
-        const fallbackPersons: MissingPerson[] = cached.map((item, index) => {
-          const statusValue: MissingPersonStatus =
-            item.status === 'found' || item.status === 'investigating' ? (item.status as MissingPersonStatus) : 'active';
-          return {
-            id: item.id || `offline-${index}`,
-            name: item.name || '이름 미상',
-            age: 0,
-            gender: 'U',
-            location: {
-              lat: 0,
-              lng: 0,
-              address: item.address || '최근 위치 정보 없음'
-            },
-            description: '오프라인에서 확인된 요약 정보입니다.',
-            missingDate: item.missingDate ?? '',
-            type: 'unknown',
-            status: statusValue,
-            source: 'api'
-          };
-        });
-        setMissingPersons(fallbackPersons);
-      }
-    } else {
-      cacheMissingPersons(missingPersons);
-    }
-  }, [missingPersons, setMissingPersons]);
+  useEffect(clearLegacyPrivateCache, []);
 
   useEffect(() => {
     if (!pendingPersonId) {
@@ -332,9 +331,9 @@ function App() {
 
     if (pendingPersonReasonRef.current === 'notification') {
       toast.info(
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <strong style={{ fontSize: '13px', color: '#b91c1c' }}>새로운 실종자 알림</strong>
-          <span style={{ fontSize: '13px', color: '#1f2937' }}>
+        <div className="c-app-surface-d08feb79" >
+          <strong className="c-app-surface-8ada2de8" >새로운 실종자 알림</strong>
+          <span className="c-app-surface-4bf9a962" >
             {target.name}님의 상세 정보를 열었습니다.
           </span>
         </div>,
@@ -342,22 +341,7 @@ function App() {
       );
     }
 
-    if (typeof window !== 'undefined') {
-      try {
-        const currentUrl = new URL(window.location.href);
-        if (currentUrl.searchParams.has('personId')) {
-          currentUrl.searchParams.delete('personId');
-          window.history.replaceState(
-            null,
-            document.title,
-            `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`
-          );
-        }
-      } catch (error) {
-        logger.warn('딥링크 정리 실패', error);
-      }
-    }
-
+    // The route owns personId. A delayed lookup must never erase a newer selection.
     pendingPersonReasonRef.current = null;
     setPendingPersonId(null);
   }, [pendingPersonId, missingPersons, setSelectedPersonId, setHoveredPersonId]);
@@ -377,14 +361,14 @@ function App() {
     const sharedUrl = params.get('url');
 
     toast.info(
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-        <span style={{ fontSize: '13px', color: '#1f2937' }}>공유 받은 정보를 제보로 남기시겠어요?</span>
-        {sharedTitle && <strong style={{ fontSize: '13px' }}>{sharedTitle}</strong>}
-        {sharedText && <span style={{ fontSize: '12px', color: '#4b5563' }}>{sharedText}</span>}
+      <div className="c-app-surface-d08feb79" >
+        <span className="c-app-surface-4bf9a962" >공유 받은 정보를 제보로 남기시겠어요?</span>
+        {sharedTitle && <strong className="c-app-surface-05854e51" >{sharedTitle}</strong>}
+        {sharedText && <span className="c-app-surface-45f67cc9" >{sharedText}</span>}
         {sharedUrl && (
           <a
             href={sharedUrl}
-            style={{ fontSize: '12px', color: '#dc2626', textDecoration: 'underline' }}
+            className="c-app-surface-c54e4c67"
             target="_blank"
             rel="noreferrer"
           >
@@ -418,10 +402,21 @@ function App() {
         return;
       }
 
+      const clicked = data.messageType === 'notification-clicked' ? data.data :
+        data.type === 'OPEN_MISSING_PERSON' ? data.payload : null;
+      if (clicked && (clicked.link === '/shares' || clicked.url === '/shares')) {
+        navigateTo('shares');
+        return;
+      }
       if (data.type === 'OPEN_MISSING_PERSON') {
         const payload = data.payload || {};
         if (payload.intent === 'community-reply') {
-          navigateTo('community', typeof payload.missingPersonId === 'string' ? payload.missingPersonId : undefined);
+          navigateTo(
+            'community',
+            typeof payload.missingPersonId === 'string' ? payload.missingPersonId : undefined,
+            false,
+            typeof payload.replyCommentId === 'string' ? payload.replyCommentId : typeof payload.commentId === 'string' ? payload.commentId : undefined
+          );
           return;
         }
         const candidateId =
@@ -435,18 +430,7 @@ function App() {
           setPendingPersonId(candidateId);
           pendingPersonReasonRef.current = 'notification';
 
-          if (typeof window !== 'undefined' && typeof payload.url === 'string') {
-            try {
-              const targetUrl = new URL(payload.url, window.location.origin);
-              window.history.replaceState(
-                null,
-                document.title,
-                `${targetUrl.pathname}${targetUrl.search}${targetUrl.hash}`
-              );
-            } catch (error) {
-              logger.warn('알림 링크 처리 실패', error);
-            }
-          }
+          navigateTo('map', candidateId);
         }
       }
     };
@@ -485,6 +469,7 @@ function App() {
       }
       setSelectedPersonId(personId);
       setHoveredPersonId(personId);
+      navigateTo('map', personId);
       toast.dismiss(toastId);
     };
 
@@ -493,51 +478,36 @@ function App() {
     };
 
     toastId = toast.info(
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-        <div style={{ fontWeight: 700, color: '#b91c1c', fontSize: '14px' }}>
+      <div className="c-app-surface-90543b1c" >
+        <div className="c-app-surface-d1396f2d" >
           {persons.length === 1
             ? '새로운 실종자 제보가 도착했습니다.'
             : `새로운 실종자 ${persons.length}건이 업데이트되었습니다.`}
         </div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+        <div className="c-app-surface-d08feb79" >
           {topPersons.map((person) => (
             <div
               key={person.id}
-              style={{
-                fontSize: '13px',
-                color: '#1f2937',
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: '16px'
-              }}
+              className="c-app-surface-d2a150dd"
             >
-              <span style={{ fontWeight: 600 }}>{person.name}</span>
-              <span style={{ color: '#6b7280', textAlign: 'right' }}>
+              <span className="c-app-surface-21a1be8a" >{person.name}</span>
+              <span className="c-app-surface-a47a96e7" >
                 {person.location?.address || '위치 미상'}
               </span>
             </div>
           ))}
           {extraCount > 0 && (
-            <div style={{ fontSize: '12px', color: '#6b7280', marginTop: '4px' }}>
+            <div className="c-app-surface-947e6105" >
               외 {extraCount}건의 실종 정보가 추가되었습니다.
             </div>
           )}
         </div>
-        <div style={{ display: 'flex', gap: '8px', marginTop: '4px' }}>
+        <div className="c-app-surface-b7fb32e1" >
           {primaryPerson && (
             <button
               type="button"
               onClick={() => handleSelectPerson(primaryPerson.id)}
-              style={{
-                flex: 1,
-                padding: '8px 12px',
-                borderRadius: '8px',
-                border: 'none',
-                backgroundColor: '#ef4444',
-                color: '#fff',
-                fontWeight: 600,
-                cursor: 'pointer'
-              }}
+              className="c-app-surface-c4fabd34"
             >
               지도에서 보기
             </button>
@@ -545,15 +515,7 @@ function App() {
           <button
             type="button"
             onClick={handleDismiss}
-            style={{
-              padding: '8px 12px',
-              borderRadius: '8px',
-              border: '1px solid #e5e7eb',
-              backgroundColor: '#fff',
-              color: '#374151',
-              fontWeight: 500,
-              cursor: 'pointer'
-            }}
+            className="c-app-surface-d62b6498"
           >
             닫기
           </button>
@@ -578,7 +540,7 @@ function App() {
     );
 
     activeAlertToastIdRef.current = toastId;
-  }, [shiftNewPersonAlert, setSelectedPersonId, setHoveredPersonId]);
+  }, [shiftNewPersonAlert, setSelectedPersonId, setHoveredPersonId, navigateTo]);
 
   useEffect(() => {
     if (!alertsEnabled) {
@@ -596,9 +558,6 @@ function App() {
     try {
       const result = await enablePush();
       if (result.status === 'enabled') {
-        if (result.token) {
-          logger.log('[FCM] 발급된 토큰:', result.token);
-        }
         toast.success('푸시 알림이 활성화되었습니다', { autoClose: 4000 });
       } else if (result.status === 'blocked') {
         toast.warning('브라우저 알림이 차단되어 있습니다. 설정에서 허용한 뒤 다시 시도해주세요.');
@@ -712,37 +671,20 @@ function App() {
         toast.dismiss(installToastRef.current);
       }
       installToastRef.current = toast.info(
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <span style={{ fontSize: '14px', color: '#1f2937' }}>
+        <div className="c-app-surface-a4aea48c" >
+          <span className="c-app-surface-4bf9a962" >
             앱을 홈 화면에 설치해 오프라인에서도 빠르게 접근할 수 있습니다.
           </span>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div className="c-app-surface-71b76f5d" >
             <button
               onClick={() => dismissInstallPrompt('later')}
-              style={{
-                padding: '6px 12px',
-                fontSize: '12px',
-                borderRadius: '6px',
-                border: '1px solid #d1d5db',
-                backgroundColor: '#fff',
-                color: '#4b5563',
-                cursor: 'pointer'
-              }}
+              className="c-app-surface-53eecc73"
             >
               나중에
             </button>
             <button
               onClick={handleInstallApp}
-              style={{
-                padding: '6px 14px',
-                fontSize: '12px',
-                borderRadius: '6px',
-                border: 'none',
-                backgroundColor: '#dc2626',
-                color: '#fff',
-                cursor: 'pointer',
-                fontWeight: 600
-              }}
+              className="c-app-surface-caccdd23"
             >
               설치하기
             </button>
@@ -756,7 +698,15 @@ function App() {
       );
     };
 
+    const handleOfficialClick = (event: MouseEvent) => {
+      if (event.target instanceof Element && event.target.closest('a[href="tel:112"], a[href="tel:182"]')) {
+        trackConversion('official_report_click');
+      }
+    };
+    document.addEventListener('click', handleOfficialClick, true);
+
     const handleAppInstalled = () => {
+      trackConversion('pwa_install');
       dismissInstallPrompt();
       toast.success('🎉 앱이 홈 화면에 추가되었습니다!', { autoClose: 4000 });
     };
@@ -766,6 +716,7 @@ function App() {
 
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt as EventListener);
+      document.removeEventListener('click', handleOfficialClick, true);
       window.removeEventListener('appinstalled', handleAppInstalled);
     };
   }, [handleInstallApp, dismissInstallPrompt]);
@@ -778,11 +729,11 @@ function App() {
         toast.dismiss(swUpdateToastRef.current);
       }
       swUpdateToastRef.current = toast.info(
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <span style={{ fontSize: '14px', color: '#1f2937' }}>
+        <div className="c-app-surface-a4aea48c" >
+          <span className="c-app-surface-4bf9a962" >
             새로운 버전이 준비되었습니다. 업데이트하면 최신 데이터를 바로 받을 수 있습니다.
           </span>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div className="c-app-surface-71b76f5d" >
             <button
               onClick={() => {
                 if (swUpdateToastRef.current && toast.isActive(swUpdateToastRef.current)) {
@@ -790,30 +741,13 @@ function App() {
                   swUpdateToastRef.current = null;
                 }
               }}
-              style={{
-                padding: '6px 12px',
-                fontSize: '12px',
-                borderRadius: '6px',
-                border: '1px solid #d1d5db',
-                backgroundColor: '#fff',
-                color: '#4b5563',
-                cursor: 'pointer'
-              }}
+              className="c-app-surface-53eecc73"
             >
               나중에
             </button>
             <button
               onClick={requestServiceWorkerUpdate}
-              style={{
-                padding: '6px 14px',
-                fontSize: '12px',
-                borderRadius: '6px',
-                border: 'none',
-                backgroundColor: '#dc2626',
-                color: '#fff',
-                cursor: 'pointer',
-                fontWeight: 600
-              }}
+              className="c-app-surface-caccdd23"
             >
               지금 업데이트
             </button>
@@ -894,17 +828,20 @@ function App() {
 
   // Firebase 인증 상태 감지
   useEffect(() => {
+    let revision = 0;
     const unsubscribe = onAuthChange(async (user) => {
+      const currentRevision = ++revision;
+      setAdminRoles(EMPTY_ADMIN_ROLES);
+      setIsAdmin(false);
       setCurrentUser(user);
       if (user) {
         const roles = await getAdminRoles(user);
+        if (currentRevision !== revision) return;
         const adminAccess = hasAnyAdminRole(roles);
         setAdminRoles(roles);
         setIsAdmin(adminAccess);
 
-        // Firebase Analytics 인증 사용자 설정
-        setAnalyticsAuthenticatedUser(user.uid, user.email);
-        logLoginEvent(user.providerData[0]?.providerId || 'unknown');
+        logLoginEvent();
 
         if (adminAccess) {
           toast.success(`🛡️ 관리자 권한으로 로그인되었습니다!`);
@@ -912,50 +849,28 @@ function App() {
           toast.success(`환영합니다, ${user.displayName || user.email}님!`);
         }
 
-        // SNS 로그인 유저(전화번호 없음)는 프로필 모달 자동 열기
-        if (!user.phoneNumber && !uiFlags.reporting_flow_v2_enabled) {
-          // 로그인 직후에만 (1초 후에 체크)
-          setTimeout(() => {
-            const isFirstLogin = sessionStorage.getItem('phone_prompt_shown') !== 'true';
-            if (isFirstLogin) {
-              navigateTo('profile');
-              sessionStorage.setItem('phone_prompt_shown', 'true');
-              toast.info('📱 실종자 제보를 위해 전화번호 인증이 필요합니다', { autoClose: 5000 });
-            }
-          }, 1000);
-        }
-      } else {
-        setAdminRoles(EMPTY_ADMIN_ROLES);
-        setIsAdmin(false);
-        // 로그아웃 시 세션 스토리지 초기화
-        sessionStorage.removeItem('phone_prompt_shown');
       }
     });
 
-    return () => unsubscribe();
-  }, [navigateTo, uiFlags.reporting_flow_v2_enabled]);
-
-  // Guest ID를 Firebase Analytics에 설정
-  useEffect(() => {
-    if (!currentUser && guestIdInfo) {
-      setAnalyticsGuestId(guestIdInfo.guestId);
-      logger.log(`👤 Guest ID 활성화: ${guestIdInfo.guestId} (${userType})`);
-    }
-  }, [currentUser, guestIdInfo, userType]);
+    return () => {
+      revision++;
+      unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     let unsubscribe: (() => void) | undefined;
 
     onForegroundMessage((payload) => {
-      logger.log('[FCM] foreground 메시지 수신:', payload);
       const notification = (payload as any)?.notification;
       if (notification?.title || notification?.body) {
         toast.info(
           <div>
-            <div style={{ fontWeight: 600 }}>{notification.title ?? '실시간 실종자 알림'}</div>
+            <div className="c-app-surface-21a1be8a" >{notification.title ?? '실시간 실종자 알림'}</div>
             {notification.body && (
-              <div style={{ fontSize: '13px', marginTop: '4px' }}>{notification.body}</div>
+              <div className="c-app-surface-cc4c12ba" >{notification.body}</div>
             )}
+            {(payload as any)?.data?.link === '/shares' && <a className="font-bold underline" href="/shares">공유 내역 확인</a>}
           </div>,
           { position: 'bottom-right' }
         );
@@ -987,11 +902,6 @@ function App() {
     if (pushStatus === 'enabled') {
       window.localStorage.setItem(PUSH_PROMPT_STORAGE_KEY, 'true');
       syncExistingToken()
-        .then((result) => {
-          if (result.synced && result.token) {
-            logger.log('[FCM] 기존 토큰:', result.token);
-          }
-        })
         .catch((error) => {
           logger.error('FCM 토큰 동기화 실패:', error);
           // 토큰 동기화 실패 시 사용자에게 알림 (선택적)
@@ -1016,37 +926,20 @@ function App() {
 
     if (!pushPromptToastRef.current || !toast.isActive(pushPromptToastRef.current)) {
       pushPromptToastRef.current = toast.info(
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-          <span style={{ fontSize: '14px', color: '#1f2937' }}>
+        <div className="c-app-surface-a4aea48c" >
+          <span className="c-app-surface-4bf9a962" >
             실시간 실종자 속보를 푸시 알림으로 받아보시겠어요?
           </span>
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+          <div className="c-app-surface-71b76f5d" >
             <button
               onClick={dismissPushPrompt}
-              style={{
-                padding: '6px 12px',
-                fontSize: '12px',
-                borderRadius: '6px',
-                border: '1px solid #d1d5db',
-                backgroundColor: '#fff',
-                color: '#4b5563',
-                cursor: 'pointer'
-              }}
+              className="c-app-surface-53eecc73"
             >
               나중에
             </button>
             <button
               onClick={handleEnablePush}
-              style={{
-                padding: '6px 14px',
-                fontSize: '12px',
-                borderRadius: '6px',
-                border: 'none',
-                backgroundColor: '#dc2626',
-                color: '#fff',
-                cursor: 'pointer',
-                fontWeight: 600
-              }}
+              className="c-app-surface-caccdd23"
             >
               알림 활성화
             </button>
@@ -1129,7 +1022,6 @@ function App() {
       }
     }
 
-    // Firebase Analytics 로그아웃 이벤트
     logLogoutEvent();
 
     const result = await firebaseLogout();
@@ -1141,26 +1033,11 @@ function App() {
     }
   };
 
-  const handleReportClick = () => {
-    if (!currentUser) {
+  const handleReportClick = (personId?: string) => {
+    navigateTo('report', personId);
+    if (!currentUser && uiFlags.reporting_flow_v2_enabled && uiFlags.reports_submission_enabled) {
       setShowLoginModal(true);
-      return;
     }
-
-    if (uiFlags.reporting_flow_v2_enabled) {
-      navigateTo('report');
-      return;
-    }
-
-    // 전화번호 인증 확인
-    if (!currentUser.phoneNumber) {
-      // UserProfileModal을 띄워서 전화번호 인증 유도
-      navigateTo('profile');
-      toast.warning('📱 실종자 제보를 위해 먼저 전화번호 인증이 필요합니다', { autoClose: 5000 });
-      return;
-    }
-
-    navigateTo('report');
   };
 
   const handleOpenStatistics = () => {
@@ -1174,7 +1051,7 @@ function App() {
       dementia: 'dementia',
       adult: 'runaway',
     } as const;
-    updateFilters({types: category ? [typeByCategory[category]] : []});
+    updateFilters({types: category ? [typeByCategory[category]] : allTypes, regions: [], timeRange: 'all'});
     setShowSidebar(true);
     navigateTo('map');
   }, [navigateTo, updateFilters]);
@@ -1188,19 +1065,34 @@ function App() {
     navigateTo('map', personId);
   }, [navigateTo, setHoveredPersonId, setSelectedPersonId]);
 
-  const handleOpenSearch = useCallback((query?: string) => {
+  const handleOpenFilteredMap = useCallback((filter: {type: MissingPersonType; region?: string; personId?: string}) => {
+    updateFilters({types: [filter.type], regions: filter.region ? [filter.region] : [], timeRange: 'all'});
+    if (filter.personId) {
+      setSelectedPersonId(filter.personId);
+      setHoveredPersonId(filter.personId);
+    }
+    setShowSidebar(true);
+    navigateTo('map', filter.personId);
+  }, [navigateTo, setHoveredPersonId, setSelectedPersonId, updateFilters]);
+
+  const handleOpenSearch = useCallback((query?: string, region?: string, appearance = false) => {
     const normalizedQuery = query?.trim().slice(0, 80) || '';
-    const sensitiveQuery = /(?:\b\d{2,3}-?\d{3,4}-?\d{4}\b|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b\d{6}-?[1-4]\d{6}\b)/.test(normalizedQuery);
-    const nextUrl = normalizedQuery && !sensitiveQuery ? `/search?q=${encodeURIComponent(normalizedQuery)}` : '/search';
+    const sensitiveQuery = hasPrivateInput(normalizedQuery, region || '');
+    const searchParams = new URLSearchParams();
+    if (appearance) searchParams.set('mode', 'appearance');
+    if (normalizedQuery && !sensitiveQuery) searchParams.set('q', normalizedQuery);
+    if (region && !hasPrivateInput('', region)) searchParams.set('region', region);
+    const nextUrl = `/search${searchParams.toString() ? `?${searchParams.toString()}` : ''}`;
     if (typeof window !== 'undefined') {
       window.history.pushState(sensitiveQuery ? { transientSearchQuery: normalizedQuery } : {}, document.title, nextUrl);
     }
     setCommunityPersonId(null);
+    setCommunityItemId(null);
     setActiveView('search');
   }, []);
 
-  const handleOpenCommunity = useCallback((personId?: string) => {
-    navigateTo('community', personId);
+  const handleOpenCommunity = useCallback((personId?: string, itemId?: string) => {
+    navigateTo('community', personId, false, itemId);
   }, [navigateTo]);
 
   const handleOpenNews = useCallback((articleId?: string) => {
@@ -1212,11 +1104,12 @@ function App() {
       window.history.pushState({}, document.title, `/news?caseId=${encodeURIComponent(personId)}`);
     }
     setCommunityPersonId(null);
+    setCommunityItemId(null);
     setActiveView('news');
   }, []);
 
   const handleOpenRegion = useCallback((region: string) => {
-    updateFilters({ regions: [region] });
+    updateFilters({ regions: [region], types: allTypes, timeRange: 'all' });
     setShowSidebar(true);
     navigateTo('map');
   }, [navigateTo, updateFilters]);
@@ -1235,6 +1128,7 @@ function App() {
       window.history.pushState({}, document.title, `/map?publicReportId=${encodeURIComponent(reportId)}`);
     }
     setCommunityPersonId(null);
+    setCommunityItemId(null);
     setActiveView('map');
   }, []);
 
@@ -1248,14 +1142,27 @@ function App() {
         currentUser={currentUser}
         isAdmin={isAdmin}
         onNavigate={(view) => navigateTo(view)}
-        onReport={handleReportClick}
+        onReport={() => handleReportClick()}
         onLogin={() => setShowLoginModal(true)}
         onLogout={handleLogout}
+        onOpenCommunity={handleOpenCommunity}
       />
-      {activeView === 'dashboard' ? (
+      {activeView !== 'shares' && activeView !== 'flyer' && <ShareNotice />}
+      {activeView === 'flyer' ? (
+        <PageShell view={activeView} title="QR 전단지 만들기" description="게시하기 전에 최신 공개 상태를 확인하세요."><FlyerPage /></PageShell>
+      ) : activeView === 'shares' ? (
+        <PageShell view={activeView} title="공유 내역" description="공개가 끝난 게시물과 전단지를 확인하세요."><ShareHistory /></PageShell>
+      ) : activeView === 'accessibility' ? (
+        <PageShell view={activeView} title="화면·음성 설정"><AccessibilityPage {...accessibility} /></PageShell>
+      ) : activeView === 'dashboard' && accessibility.options.simple && new URLSearchParams(window.location.search).get('full') !== '1' ? (
+        <PageShell view={activeView} title="간편 홈"><SimpleHome /></PageShell>
+      ) : activeView === 'dashboard' ? (
         <DashboardHome
           persons={missingPersons}
           hasLoadedPersons={hasLoadedPersons}
+          dataError={hasLoadedPersons && !isConnected}
+          snapshotTotalCount={missingPersonTotalCount}
+          snapshotCapped={missingPersonSnapshotCapped}
           announcements={[...bannerAnnouncements, ...popupAnnouncements]}
           currentUser={currentUser}
           statsUpdatedLabel={statsUpdatedLabel}
@@ -1264,9 +1171,11 @@ function App() {
           newsLoading={dashboardNews.loading}
           newsError={dashboardNews.error}
           reportMapLayerEnabled={uiFlags.reports_map_layer_enabled}
+          nepalFloodStatisticsEnabled={uiFlags.nepal_flood_statistics_enabled}
           onOpenSearch={handleOpenSearch}
           onOpenMap={handleOpenMap}
           onOpenCommunity={handleOpenCommunity}
+          onOpenFilteredMap={handleOpenFilteredMap}
           onOpenNews={handleOpenNews}
           onOpenCaseNews={handleOpenCaseNews}
           onRetryNews={dashboardNews.reload}
@@ -1277,157 +1186,189 @@ function App() {
           onOpenAlerts={() => navigateTo('alerts')}
           onOpenMyReports={() => navigateTo('reports')}
           onOpenPublicReports={() => navigateTo('public-reports')}
+          onOpenPublicReportMap={handleOpenPublicReport}
           onOpenLogin={() => setShowLoginModal(true)}
           onOpenProfile={() => navigateTo('profile')}
           onEnablePush={handleEnablePush}
           hideLegacyMobileNav={uiFlags.mobile_nav_v2_enabled}
           personalizationEnabled={uiFlags.dashboard_personalization_enabled}
         />
+      ) : activeView === 'spotlight' ? (
+        <PageShell view={activeView} title="장기 실종자" description="실종일로부터 1년 이상 지난 공개 사건을 돌아가며 소개합니다. 1년은 이 코너의 선정 기준입니다.">
+          <Spotlight />
+        </PageShell>
+      ) : activeView === 'participate' || activeView === 'widget' ? (
+        <PageShell view={activeView} title={activeView === 'widget' ? '홈페이지 위젯 만들기' : '시민 참여'}
+          description={activeView === 'widget' ? '지역과 디자인을 고르고 설치 코드를 복사하세요.' : '전단지, 매장 화면, 홈페이지로 수색을 도울 수 있습니다. 로그인 없이 시작하세요.'}>
+          <ParticipationPage widget={activeView === 'widget'} />
+        </PageShell>
       ) : activeView === 'search' ? (
-        <PageShell
-          title="통합 검색"
-          description="공식 사건, 운영 검토를 마친 공개 제보와 관련 뉴스를 한 곳에서 찾습니다."
+        <PageShell view={activeView}
+          title={uiFlags.unified_search_enabled ? '통합 검색' : '실종자 찾기'}
+          description={uiFlags.unified_search_enabled ? '이름, 지역, 옷차림으로 사건과 제보, 뉴스를 찾으세요.' : '이름을 몰라도 기억나는 옷차림과 특징으로 공개 사건을 찾을 수 있습니다.'}
+          action={uiFlags.unified_search_enabled ? <button type="button" onClick={() => handleOpenMap()}>전체 지도 보기</button> : undefined}
         >
           <SearchPage enabled={uiFlags.unified_search_enabled} onOpenMap={() => handleOpenMap()} />
         </PageShell>
       ) : activeView === 'map' && uiFlags.unified_explorer_enabled ? (
-        <PageShell
-          title="실종자 통합 탐색"
-          description="지도, 목록, 카드 보기를 전환하며 공식 공개 수색정보를 확인하세요."
-        >
-          <ExplorePage persons={filteredPersons} reportMapLayerEnabled={uiFlags.reports_map_layer_enabled} onOpenCommunity={handleOpenCommunity} onOpenCaseNews={handleOpenCaseNews} sourceTraceEnabled={caseSourceTraceEnabled} />
+        <PageShell>
+          <ExplorePage persons={filteredPersons} snapshot={missingPersons} loaded={hasLoadedPersons} connected={isConnected} capped={missingPersonSnapshotCapped} reportMapLayerEnabled={uiFlags.reports_map_layer_enabled} onOpenCommunity={handleOpenCommunity} onOpenCaseNews={handleOpenCaseNews} sourceTraceEnabled={caseSourceTraceEnabled} />
         </PageShell>
       ) : activeView === 'public-reports' ? (
-        <PageShell
+        <PageShell view={activeView}
           eyebrow="PUBLIC REPORTS / SAFETY REVIEW"
           title="검토된 사용자 제보"
-          description="운영 검토를 마친 공개 제보만 확인하고, 지도와 공식 사건 정보로 이어서 살펴보세요."
-          assurances={['운영 검토 완료', '개인정보 최소화']}
-          action={<button type="button" onClick={handleReportClick}><Plus size={15} />제보하기</button>}
+          description="공개된 목격 정보를 지도와 공식 사건에서 함께 확인하세요."
+          action={<button type="button" onClick={() => handleReportClick()}><Plus size={15} />제보하기</button>}
         >
-          <PublicReportsPage enabled={uiFlags.reports_public_timeline_enabled && uiFlags.reports_map_layer_enabled} onOpenMap={handleOpenPublicReport} onStartReport={handleReportClick} />
+          <PublicReportsPage enabled={uiFlags.reports_public_timeline_enabled && uiFlags.reports_map_layer_enabled} onOpenMap={handleOpenPublicReport} onStartReport={() => handleReportClick()} />
         </PageShell>
       ) : activeView === 'community' ? (
-        <PageShell
-          eyebrow="COMMUNITY FEED"
-          title="함께 확인하고, 함께 알려주세요"
-          description="실종자별 목격 정보·문의·응원 메시지를 한곳에서 확인하고 답글을 남길 수 있습니다."
-          assurances={['공식 채널 교차 확인', '개인정보 공개 금지']}
+        <PageShell view={activeView}
+          title={communityWriting ? '글쓰기' : communityItemId ? undefined : '커뮤니티'}
         >
           <CommunityFeed
             persons={missingPersons}
             currentUser={currentUser}
-            isAdmin={isAdmin}
             initialMissingPersonId={communityPersonId}
-            onBack={() => navigateTo('dashboard')}
+            initialItemId={communityItemId}
+            writing={communityWriting}
+            onNavigate={(id, writing, replace, itemId) => navigateTo('community', id || undefined, replace, itemId, writing)}
             onOpenMap={handleOpenMap}
+            onOpenReport={handleReportClick}
             onOpenLogin={() => setShowLoginModal(true)}
           />
         </PageShell>
       ) : activeView === 'news' ? (
-        <PageShell
+        <PageShell view={activeView}
           title="관련 뉴스"
-          description="NAVER에서 “실종”으로 검색한 뉴스 결과를 시간순으로 확인하세요."
+          description="실종 관련 언론 보도와 커뮤니티 소식을 확인하세요."
+          action={<button type="button" onClick={() => handleOpenSearch()}>공개 사건 검색</button>}
         >
           <NewsPage />
         </PageShell>
       ) : activeView === 'statistics' ? (
-        <PageShell
+        <PageShell view={activeView}
           eyebrow={publicStatisticsEnabled ? 'OFFICIAL DATA / YEARLY STATISTICS' : undefined}
-          title={publicStatisticsEnabled ? '경찰청 연도별 실종 통계' : '지역 통계'}
-          description={publicStatisticsEnabled ? '공식 원자료의 출처와 산식을 확인하고 현재 공개 수색정보로 이어서 살펴보세요.' : '기간과 지역별 실종자 현황을 지도와 차트로 확인하세요.'}
+          title={publicStatisticsEnabled ? publicMetadata['/statistics'].heading : '지역 통계'}
+          description={publicStatisticsEnabled ? '연도별 접수·해제·미해제 건수를 비교하세요.' : '기간과 지역별 실종자 현황을 지도와 차트로 확인하세요.'}
+          action={<button type="button" onClick={() => handleOpenMap()}>현재 수색 정보</button>}
         >
           {publicStatisticsEnabled
             ? <PublicStatisticsPage onOpenCases={handleOpenStatisticsCases} />
             : <StatisticsModal isOpen onClose={() => navigateTo('dashboard')} isPage />}
         </PageShell>
       ) : activeView === 'impact' ? (
-        <PageShell
+        <PageShell view={activeView}
           eyebrow="PUBLIC IMPACT / TRANSPARENCY"
-          title="MissingAlert 공익성과"
+          title={publicMetadata['/impact'].heading}
           description="승인된 월별 집계만 공개하고, 각 지표의 정의와 한계를 함께 설명합니다."
         >
           {publicImpactEnabled
             ? <PublicImpactPage onOpenMap={() => handleOpenMap()} onOpenStatistics={handleOpenStatistics} />
-            : <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center"><h2 className="text-xl font-black text-slate-950">공익성과 공개 준비 중</h2><p className="mt-2 text-sm text-slate-600">검증과 운영 승인을 마친 월별 집계부터 순차적으로 공개합니다.</p></div>}
+            : <div className="rounded-none border border-slate-200 bg-white p-8 text-center"><h2 className="text-xl font-bold text-slate-950">공익성과 공개 준비 중</h2><p className="mt-2 text-sm text-slate-600">검증과 운영 승인을 마친 월별 집계부터 순차적으로 공개합니다.</p></div>}
+        </PageShell>
+      ) : activeView === 'transparency' ? (
+        <PageShell view={activeView}
+          title={publicMetadata['/about/transparency'].heading}
+          description={publicMetadata['/about/transparency'].description}
+        >
+          <TransparencyPage />
         </PageShell>
       ) : activeView === 'about-data' ? (
-        <PageShell
+        <PageShell view={activeView}
           eyebrow="PUBLIC DATA / METHODOLOGY"
-          title="공공데이터 출처와 처리 방법"
+          title={publicMetadata['/about/data'].heading}
           description="공식 원문을 어떻게 확인·정규화·공개하고, 종결 정보와 개인정보를 어떻게 보호하는지 설명합니다."
         >
           <PublicDataAboutPage onOpenMap={() => handleOpenMap()} onOpenStatistics={handleOpenStatistics} onOpenImpact={() => navigateTo('impact')} />
         </PageShell>
       ) : activeView === 'profile' || activeView === 'reports' || activeView === 'alerts' ? (
-        <PageShell
-          title="내 프로필"
-          description="내 정보, 제보 처리 상태와 관심 알림을 한곳에서 관리하세요."
+        <PageShell view={activeView}
+          title={activeView === 'reports' ? '내 제보' : activeView === 'alerts' ? publicMetadata['/alerts'].heading : '내 프로필'}
+          description={activeView === 'alerts' ? '관심 지역과 사건을 선택하고 이 기기의 알림 수신 여부를 관리하세요.' : '내 정보, 제보 처리 상태와 관심 알림을 한곳에서 관리하세요.'}
         >
           <ProfileHubPage activeSection={activeView} onNavigate={(section) => navigateTo(section)}>
             {activeView === 'alerts' ? (
-              currentUser ? <AlertSubscriptionsPage pushStatus={pushStatus} pushProcessing={isPushProcessing} enablePush={enablePush} disablePush={disablePush} /> : (
-                <div className="rounded-xl border border-slate-200 bg-white p-8 text-center"><h2 className="text-xl font-black">로그인이 필요합니다</h2><p className="mt-2 text-sm text-slate-500">관심 알림을 관리하려면 로그인해주세요.</p><button type="button" onClick={() => setShowLoginModal(true)} className="mt-5 rounded-lg bg-[#10213a] px-4 py-2 text-sm font-bold text-white">로그인</button></div>
+              currentUser ? <AlertSubscriptionsPage key={currentUser.uid} pushStatus={pushStatus} pushProcessing={isPushProcessing} enablePush={enablePush} disablePush={disablePush} /> : (
+                <>
+                  <ServiceAccessPanel title="내 지역 실종 알림 설정" description="로그인 후 관심 지역이나 사건을 선택하세요. 알림을 받을 기기에서 푸시 권한을 허용하고 설정을 저장해 주세요."
+                    guidanceTitle="알림을 받으려면"
+                    features={['관심 지역을 최대 5개까지 선택할 수 있습니다.', '야간 수신 시간을 조정하거나 푸시를 끌 수 있습니다.', '발송이 중지된 기간에는 설정만 저장됩니다. 로그인 후 발송 상태를 확인하세요.']}
+                    action={<button type="button" onClick={() => setShowLoginModal(true)} className="c-button">로그인하고 알림 설정</button>} />
+                  <section className="mt-5 space-y-2 leading-7">
+                    <h3 className="font-bold">경찰 실종경보문자와 어떻게 다른가요?</h3>
+                    <p>MissingAlert는 공개 정보를 바탕으로 관심 지역과 사건의 앱·브라우저 알림을 제공합니다. 경찰의 경보문자 수신 설정에는 영향을 주지 않으며, 정보 갱신이나 기기 상태에 따라 알림이 늦어질 수 있습니다.</p>
+                    <nav aria-label="공개 정보 확인" className="flex flex-wrap gap-x-5 font-bold underline">
+                      <a className="py-2" href="/guide/missing-alert-message">실종경보문자 확인 방법</a>
+                      <a className="py-2" href="/missing/recent">최근 실종자 조회</a>
+                    </nav>
+                  </section>
+                </>
               )
             ) : activeView === 'reports' ? (
-              currentUser ? (uiFlags.reporting_flow_v2_enabled ? <OwnReportsPage /> : (
-              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm">
-                <FileText className="mx-auto text-amber-500" size={44} />
-                <h2 className="mt-4 text-xl font-black text-slate-950">제보 시스템 전환 준비 중</h2>
+              currentUser ? (uiFlags.reporting_flow_v2_enabled ? <OwnReportsPage key={currentUser.uid} mediaEnabled={uiFlags.reports_media_enabled} submissionEnabled={uiFlags.reports_submission_enabled} /> : (
+              <div className="rounded-none border border-amber-200 bg-amber-50 p-8 text-center ">
+                <FileText className="mx-auto text-amber-800" size={44} />
+                <h2 className="mt-4 text-xl font-bold text-slate-950">제보 시스템 전환 준비 중</h2>
                 <p className="mt-2 text-sm text-slate-600">기존 제보 경로는 개인정보 보호를 위해 종료되었습니다. 안전한 신규 제보 시스템이 활성화되면 이곳에서 처리 상태를 확인할 수 있습니다.</p>
               </div>
               )) : (
-                <div className="rounded-xl border border-slate-200 bg-white p-8 text-center"><FileText className="mx-auto text-slate-300" size={44} /><h2 className="mt-4 text-xl font-black text-slate-950">로그인이 필요합니다</h2><p className="mt-2 text-sm text-slate-500">내 제보를 확인하려면 로그인해주세요.</p><button type="button" onClick={() => setShowLoginModal(true)} className="mt-5 rounded-lg bg-[#10213a] px-4 py-2 text-sm font-bold text-white">로그인</button></div>
+                <ServiceAccessPanel title="로그인이 필요합니다" description="내 제보를 확인하려면 로그인해주세요." features={['접수 번호와 처리 상태 확인', '제출한 내용 다시 보기', '추가정보 요청 확인·응답']} action={<button type="button" onClick={() => setShowLoginModal(true)} className="c-button">로그인</button>} />
               )
             ) : currentUser ? (
               <>{uiFlags.dashboard_personalization_enabled && <DashboardPersonalizationPanel user={currentUser} />}<UserProfileModal isOpen onClose={() => navigateTo('dashboard')} isPage /></>
             ) : (
-              <div className="rounded-xl border border-slate-200 bg-white p-8 text-center"><UserCircle className="mx-auto text-slate-300" size={44} /><h2 className="mt-4 text-xl font-black text-slate-950">로그인이 필요합니다</h2><p className="mt-2 text-sm text-slate-500">내 정보를 관리하려면 로그인해주세요.</p><button type="button" onClick={() => setShowLoginModal(true)} className="mt-5 rounded-lg bg-[#10213a] px-4 py-2 text-sm font-bold text-white">로그인</button></div>
+              <ServiceAccessPanel title="로그인이 필요합니다" description="내 정보를 관리하려면 로그인해주세요." features={['계정과 인증 정보 관리', '접수한 제보 확인', '관심 알림 설정']} action={<button type="button" onClick={() => setShowLoginModal(true)} className="c-button">로그인</button>} />
             )}
           </ProfileHubPage>
         </PageShell>
       ) : activeView === 'admin' ? (
-        <PageShell
+        <PageShell view={activeView}
           title="관리자"
           description="제보·사용자·공지·댓글 신고를 관리합니다."
         >
-          {isAdmin ? (
-            <>{publicDataAdminEnabled && <PublicDataOperations roles={adminRoles} />}{uiFlags.reporting_flow_v2_enabled && <ReportsModerationV2 roles={adminRoles} adminEnabled={uiFlags.reports_admin_enabled} publicApprovalEnabled={uiFlags.reports_public_timeline_enabled} />}{uiFlags.admin_banner_v2_enabled && <BannerOperationsV2 roles={adminRoles} />}<AdminDashboard isOpen onClose={() => navigateTo('dashboard')} isPage /></>
+          {isAdmin && currentUser ? (
+            <>{publicDataAdminEnabled && <PublicDataOperations roles={adminRoles} />}{uiFlags.reporting_flow_v2_enabled && <ReportsModerationV2 key={currentUser.uid} roles={adminRoles} adminEnabled={uiFlags.reports_admin_enabled} publicApprovalEnabled={uiFlags.reports_public_timeline_enabled} />}{uiFlags.admin_banner_v2_enabled && <BannerOperationsV2 roles={adminRoles} />}<AdminDashboard isOpen onClose={() => navigateTo('dashboard')} isPage /></>
           ) : (
-            <div className="rounded-2xl border border-red-100 bg-white p-8 text-center shadow-sm">
-              <Shield className="mx-auto text-red-300" size={44} />
-              <h2 className="mt-4 text-xl font-black text-slate-950">{currentUser ? '관리자 권한이 필요합니다' : '관리자 로그인이 필요합니다'}</h2>
-              <p className="mt-2 text-sm text-slate-500">{currentUser ? '현재 계정에는 이 페이지에 접근할 수 있는 역할이 없습니다.' : '승인된 관리자 계정으로 로그인하면 제보 검토 화면으로 돌아옵니다.'}</p>
-              <div className="mt-5 flex flex-wrap justify-center gap-2">
-                {!currentUser && <button type="button" onClick={() => setShowLoginModal(true)} className="rounded-lg bg-[#10213a] px-4 py-2 text-sm font-bold text-white">관리자 로그인</button>}
-                <button type="button" onClick={() => navigateTo('dashboard')} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-bold text-slate-700">현황으로 돌아가기</button>
-              </div>
-            </div>
+            <ServiceAccessPanel title={currentUser ? '관리자 권한이 필요합니다' : '관리자 로그인이 필요합니다'} description={currentUser ? '현재 계정에는 이 페이지에 접근할 수 있는 역할이 없습니다.' : '승인된 관리자 계정으로 로그인하면 제보 검토 화면으로 돌아옵니다.'} features={['승인된 운영 계정 전용', '역할에 따른 관리 권한', '제보·공지·신고 검토']} action={<>{!currentUser && <button type="button" onClick={() => setShowLoginModal(true)} className="c-button">관리자 로그인</button>}<button type="button" onClick={() => navigateTo('dashboard')} className="c-button" data-variant="secondary">현황으로 돌아가기</button></>} />
           )}
         </PageShell>
       ) : activeView === 'privacy' ? (
-        <PageShell
+        <PageShell view={activeView}
           title="개인정보 처리방침"
           description="서비스가 처리하는 정보, 보호 조치와 이용자의 권리를 공개합니다."
         >
           <PrivacyPolicyPage />
         </PageShell>
       ) : activeView === 'report' ? (
-        <PageShell
+        <PageShell view={activeView}
           title="실종자 제보"
           description="확인 가능한 정보와 위치를 정확히 남겨주세요."
         >
-          {currentUser ? (uiFlags.reporting_flow_v2_enabled ? <ReportWizard onComplete={() => navigateTo('reports')} mediaEnabled={uiFlags.reports_media_enabled} submissionEnabled={uiFlags.reports_submission_enabled} /> : <div className="rounded-2xl border border-amber-200 bg-amber-50 p-8 text-center shadow-sm"><h2 className="text-xl font-black text-slate-950">제보 접수 준비 중</h2><p className="mt-2 text-sm text-slate-600">안전한 검토·개인정보 보호 절차를 갖춘 신규 제보 시스템을 준비하고 있습니다.</p></div>) : <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm"><h2 className="text-xl font-black text-slate-950">로그인이 필요합니다</h2><button type="button" onClick={() => setShowLoginModal(true)} className="mt-5 rounded-lg bg-[#10213a] px-4 py-2 text-sm font-bold text-white">로그인</button></div>}
+          {flagsLoading ? (
+            <p role="status">제보 접수 상태를 확인하고 있습니다.</p>
+          ) : flagsUnavailable || !uiFlags.reporting_flow_v2_enabled || !uiFlags.reports_submission_enabled ? (
+            <div className="c-empty-state" role="status">
+              <h2 className="text-xl font-bold text-slate-950">{flagsUnavailable ? '접수 상태를 확인할 수 없습니다' : '현재 온라인 제보를 받지 않습니다'}</h2>
+              {flagsUnavailable && <button type="button" className="c-button" onClick={() => window.location.reload()}>다시 확인</button>}
+              <p>지금 위험하다면 <a className="font-bold underline" href="tel:112">112에 신고하세요</a>.</p>
+            </div>
+          ) : currentUser ? (
+            <ReportWizard key={currentUser.uid} onComplete={() => navigateTo('reports')} mediaEnabled={uiFlags.reports_media_enabled} submissionEnabled={uiFlags.reports_submission_enabled} />
+          ) : (
+            <ServiceAccessPanel guidanceTitle="제보 전 확인하세요" emergency title="로그인이 필요합니다" description="제보는 비공개로 접수합니다. 승인 후 실종자 정보, 본문, 주소가 공개될 수 있습니다." features={['목격한 시간·장소 확인', '본문과 주소에 연락처를 적지 마세요']} action={<button type="button" onClick={() => setShowLoginModal(true)} className="c-button">로그인</button>} />
+          )}
         </PageShell>
       ) : (
         <>
       {/* 상단 헤더 */}
 
       {/* 메인 콘텐츠 */}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden pb-10">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 shadow-sm">
-          <div className="flex items-center gap-2"><strong className="text-sm text-slate-900">실종자 지도</strong><span className="rounded-full bg-red-50 px-2 py-1 text-xs font-bold text-red-700">{filteredPersons.length}명</span></div>
-          <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setShowSidebar((visible) => !visible)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700">{showSidebar ? '목록 닫기' : '목록 열기'}</button><button type="button" onClick={() => setShowFilters((visible) => !visible)} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700">필터</button><button type="button" onClick={handleOpenGrid} className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700">격자 보기</button><button type="button" onClick={handleOpenStatistics} className="rounded-lg bg-[#10213a] px-3 py-2 text-xs font-black text-white">지역 통계</button></div>
+      <div id="portal-main" tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-hidden pb-20 md:pb-0">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-white px-4 py-2 ">
+          <div className="flex items-center gap-2"><strong className="text-sm text-slate-900">실종자 지도</strong><span className="rounded-sm bg-red-50 px-2 py-1 text-sm font-bold text-red-700">{filteredPersons.length}명</span></div>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setShowSidebar((visible) => !visible)} className="rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700">{showSidebar ? '목록 닫기' : '목록 열기'}</button><button type="button" onClick={() => setShowFilters((visible) => !visible)} className="rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700">필터</button><button type="button" onClick={handleOpenGrid} className="rounded-sm border border-slate-200 bg-white px-3 py-2 text-sm font-bold text-slate-700">격자 보기</button><button type="button" onClick={handleOpenStatistics} className="rounded-sm bg-[var(--portal-navy-950)] px-3 py-2 text-sm font-bold text-white">지역 통계</button></div>
         </div>
         <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {/* 사이드바 */}
@@ -1452,7 +1393,7 @@ function App() {
               onClick={() => setShowFilters(false)}
             />
             {/* 필터 패널 */}
-            <div className="absolute inset-0 md:inset-auto md:top-4 md:left-1/2 md:-translate-x-1/2 md:w-[600px] md:max-h-[calc(100vh-8rem)] md:rounded-xl z-50 bg-white shadow-2xl overflow-y-auto">
+            <div className="absolute inset-0 md:inset-auto md:top-4 md:left-1/2 md:-translate-x-1/2 md:w-[600px] md:max-h-[calc(100vh-8rem)] md:rounded-none z-50 bg-white  overflow-y-auto">
               <FilterPanel onClose={() => setShowFilters(false)} />
             </div>
           </>
@@ -1463,8 +1404,8 @@ function App() {
       {/* 제보하기 버튼 (로그인 시에만 표시) */}
       {currentUser && (
         <button
-          onClick={handleReportClick}
-          className="fixed bottom-20 right-6 bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-2 transition-all hover:scale-105 z-40"
+          onClick={() => handleReportClick()}
+          className="fixed bottom-20 right-6 bg-red-600 hover:bg-red-700 text-white px-6 py-3 rounded-sm  flex items-center gap-2 transition-all hover:scale-105 z-40"
         >
           <Plus size={20} />
           <span className="font-semibold">실종자 제보</span>
@@ -1497,7 +1438,7 @@ function App() {
           onHome={() => navigateTo('dashboard')}
           onSearch={() => navigateTo('search')}
           onMap={() => handleOpenMap()}
-          onReport={handleReportClick}
+          onReport={() => handleReportClick()}
           onProfile={() => currentUser ? navigateTo('profile') : setShowLoginModal(true)}
         />
       )}
@@ -1527,18 +1468,6 @@ function App() {
         />
       )}
 
-      {/* 개발 환경: Guest ID 정보 표시 */}
-      {process.env.NODE_ENV === 'development' && guestIdInfo && !currentUser && (
-        <div className="fixed bottom-4 left-4 bg-gray-900 text-white px-4 py-2 rounded-lg shadow-lg text-xs font-mono z-50 max-w-xs">
-          <div className="font-semibold mb-1">🔍 개발자 정보</div>
-          <div>Guest ID: {guestIdInfo.guestId}</div>
-          <div>생성: {guestIdInfo.createdAt?.toLocaleString('ko-KR')}</div>
-          <div>타입: {userType}</div>
-          {guestIdInfo.isTemporary && (
-            <div className="text-yellow-400 mt-1">⚠️ 임시 ID (localStorage 접근 불가)</div>
-          )}
-        </div>
-      )}
     </div>
   );
 }

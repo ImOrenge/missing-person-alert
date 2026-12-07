@@ -1,0 +1,140 @@
+.ma-options {
+  display: grid;
+  gap: 1rem;
+  max-width: 48rem;
+  padding: 1.3rem;
+  background: white;
+  color: #122944;
+}
+.ma-options label {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  cursor: pointer;
+  padding: 1rem 0;
+  border-bottom: 1px solid #bcc8d3;
+}
+.ma-options input {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  accent-color: #114469;
+}
+.ma-simple-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+}
+.ma-simple-links a {
+  display: grid;
+  place-items: center;
+  min-height: 5rem;
+  padding: 1rem;
+  background: #103455;
+  color: white;
+  font-size: 1.25rem;
+  font-weight: bold;
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.c-app-header__popover {
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+}
+:where(a, button, summary, input, select, textarea, [tabindex]):focus-visible {
+  outline: 3px solid #1265b8;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 5px white;
+}
+@media screen {
+  html.ma-large {
+    font-size: 125%;
+  }
+  .ma-large #portal-main :is(p, li, button, label, input, select, textarea, a, small, .text-xs, .text-sm) {
+    font-size: max(1rem, 18px);
+    line-height: 1.55;
+    overflow-wrap: anywhere;
+  }
+  .ma-large .c-app-header :is(button, a) {
+    font-size: 1rem;
+    min-height: 44px;
+  }
+  .ma-large .c-app-header__primary,
+  .ma-large .c-app-header__actions {
+    display: none;
+  }
+  .ma-large .c-app-header__mobile-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: auto;
+    min-width: 48px;
+  }
+  .ma-large .c-app-header__mobile-menu {
+    display: block;
+    position: absolute;
+    inset: 100% 0 auto;
+    background: white;
+    padding: 1rem;
+    max-height: calc(100dvh - 110px);
+    overflow: auto;
+    z-index: 85;
+  }
+  .ma-large .c-app-header__mobile-menu :is(nav, .c-app-header__mobile-account) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    gap: 0.5rem;
+  }
+  .ma-large .c-app-header__mobile-menu :is(button, a) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem;
+  }
+  .ma-large
+    #portal-main
+    :is(button, select, input:not([type='checkbox'], [type='radio'], [type='file'], [type='hidden'])) {
+    min-height: 48px;
+  }
+  .ma-contrast
+    :is(#portal-main, .c-app-header)
+    :is(
+      [class*='text-slate-4'],
+      [class*='text-slate-5'],
+      [class*='text-slate-6'],
+      [class*='text-gray-4'],
+      [class*='text-gray-5'],
+      [class*='text-gray-6']
+    ) {
+    color: #101923 !important;
+  }
+  .ma-contrast :is(#portal-main, .c-app-header) :is(input, select, textarea, button, .border) {
+    border-color: #374151 !important;
+  }
+  .ma-contrast :is(#portal-main, .c-app-header) a {
+    text-decoration: underline;
+    text-underline-offset: 0.18em;
+  }
+  .ma-contrast :focus-visible {
+    outline: 4px solid #00499e !important;
+    box-shadow: 0 0 0 7px #ffdc36 !important;
+  }
+  .ma-still *,
+  .ma-still *::before,
+  .ma-still *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

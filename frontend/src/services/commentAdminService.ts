@@ -31,6 +31,7 @@ export interface CommentReportRecord {
   resolvedAt?: Date;
   resolvedBy?: string;
   comment?: {
+    title?: string;
     content?: string;
     nickname?: string;
     type?: string;

@@ -18,6 +18,12 @@ export const getAdminReportDetail = async (reportId: string, signal?: AbortSigna
   return response.data.report;
 };
 
+export const getSupplementPhoto = async (reportId: string, draft: string, mediaId: string, signal: AbortSignal) => {
+  const url = `/api/v2/admin/reports/${encodeURIComponent(reportId)}/additional-information/${encodeURIComponent(draft)}/media/${encodeURIComponent(mediaId)}`;
+  const response = await apiClient.get<Blob>(url, {headers: {...await headers(), 'x-access-purpose': 'moderation_review'}, signal, responseType:'blob'});
+  return response.data;
+};
+
 export const requestReportInformation = async (reportId: string, expectedVersion: number, requestMessage: string) => {
   await apiClient.post(`/api/v2/admin/reports/${encodeURIComponent(reportId)}/needs-information`, { expectedVersion, requestMessage }, { headers: await headers() });
 };
@@ -59,7 +65,7 @@ export const unpublishReport = async (reportId: string, expectedVersion: number,
   await apiClient.post(`/api/v2/admin/reports/${encodeURIComponent(reportId)}/unpublish`, {expectedVersion, reason}, {headers: await headers()});
 };
 
-export const decryptReportContact = async (reportId: string, purpose: 'agency_callback' | 'identity_verification' | 'legal_request') => {
-  const response = await apiClient.post<{success: true; contact: DecryptedReportContact}>(`/api/v2/admin/reports/${encodeURIComponent(reportId)}/contact`, {purpose}, {headers: await headers()});
+export const decryptReportContact = async (reportId: string, purpose: 'agency_callback' | 'identity_verification' | 'legal_request', signal?: AbortSignal) => {
+  const response = await apiClient.post<{success: true; contact: DecryptedReportContact}>(`/api/v2/admin/reports/${encodeURIComponent(reportId)}/contact`, {purpose}, {headers: await headers(), signal});
   return response.data.contact;
 };

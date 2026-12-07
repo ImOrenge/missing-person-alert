@@ -1,3 +1,4 @@
+import '../styles/components/legacy-report-lists.css';
 import React, { useState, useEffect } from 'react';
 import { X, Clock, MapPin, Trash2 } from 'lucide-react';
 import { getAuth } from 'firebase/auth';
@@ -124,72 +125,51 @@ export default function MyReportsModal({ isOpen, onClose, isPage = false }: Prop
       onClick={isPage ? undefined : onClose}
     >
       <div
-        style={{
-          backgroundColor: 'white',
-          borderRadius: isPage ? '16px' : '12px',
-          padding: isPage ? '24px' : '30px',
-          maxWidth: isPage ? 'none' : '800px',
-          width: '100%',
-          maxHeight: isPage ? undefined : '90vh',
-          overflowY: isPage ? undefined : 'auto',
-          boxShadow: isPage ? '0 1px 3px rgba(15,23,42,0.08)' : '0 10px 40px rgba(0,0,0,0.3)',
-          border: isPage ? '1px solid #e2e8f0' : undefined
-        }}
+        className="c-report-list-surface-21f9ae57" style={{ padding: isPage ? '24px' : '30px', maxWidth: isPage ? 'none' : '800px', maxHeight: isPage ? undefined : '90vh', overflowY: isPage ? undefined : 'auto',  border: isPage ? '1px solid #e2e8f0' : undefined}}
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <h2 style={{ margin: 0, fontSize: '24px', color: '#2c3e50' }}>내 제보 기록</h2>
+        <div className="c-report-list-surface-8f530d8b" >
+          <h2 className="c-report-list-surface-45d46fd0" >내 제보 기록</h2>
           <button
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '28px',
-              cursor: 'pointer',
-              color: '#95a5a6'
-            }}
+            className="c-report-list-surface-2e6974c0"
           >
             <X size={24} />
           </button>
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#95a5a6' }}>
+          <div className="c-report-list-surface-3b7e01d2" >
             로딩 중...
           </div>
         ) : reports.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#95a5a6' }}>
+          <div className="c-report-list-surface-3b7e01d2" >
             <p>제보한 실종자가 없습니다</p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gap: '15px' }}>
+          <div className="c-report-list-surface-cb15a8a5" >
             {reports.map((person) => (
               <div
                 key={person.id}
-                style={{
-                  border: '1px solid #e0e0e0',
-                  borderRadius: '8px',
-                  padding: '15px',
-                  backgroundColor: '#f9f9f9'
-                }}
+                className="c-report-list-surface-7945e932"
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                      <h3 style={{ margin: 0, fontSize: '18px', color: '#2c3e50' }}>{person.name}</h3>
-                      <span style={{ fontSize: '14px', color: '#7f8c8d' }}>
+                <div className="c-report-list-surface-ed310ac0" >
+                  <div className="c-report-list-surface-634a28be" >
+                    <div className="c-report-list-surface-726e5ae6" >
+                      <h3 className="c-report-list-surface-4916223b" >{person.name}</h3>
+                      <span className="c-report-list-surface-7518515b" >
                         {person.age}세 · {person.gender === 'M' ? '남성' : '여성'}
                       </span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '8px', color: '#555' }}>
+                    <div className="c-report-list-surface-3afe1fec" >
                       <MapPin size={16} />
-                      <span style={{ fontSize: '14px' }}>{person.location.address}</span>
+                      <span className="c-report-list-surface-05854e51" >{person.location.address}</span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '8px', color: '#555' }}>
+                    <div className="c-report-list-surface-3afe1fec" >
                       <Clock size={16} />
-                      <span style={{ fontSize: '14px' }}>
+                      <span className="c-report-list-surface-05854e51" >
                         {new Date(person.missingDate).toLocaleDateString('ko-KR', {
                           year: 'numeric',
                           month: 'long',
@@ -199,18 +179,18 @@ export default function MyReportsModal({ isOpen, onClose, isPage = false }: Prop
                     </div>
 
                     {person.description && (
-                      <p style={{ margin: '8px 0 0 0', fontSize: '13px', color: '#666', lineHeight: '1.5' }}>
+                      <p className="c-report-list-surface-32afd455" >
                         {person.description}
                       </p>
                     )}
 
                     {person.reportedBy && (
-                      <div style={{ marginTop: '10px', padding: '8px', backgroundColor: '#e8f4f8', borderRadius: '5px' }}>
-                        <p style={{ margin: 0, fontSize: '12px', color: '#2980b9' }}>
+                      <div className="c-report-list-surface-b7fe5e5e" >
+                        <p className="c-report-list-surface-926b71ca" >
                           제보자: {person.reportedBy.name} ({person.reportedBy.phone})
                           {person.reportedBy.relation && ` · ${person.reportedBy.relation}`}
                         </p>
-                        <p style={{ margin: '3px 0 0 0', fontSize: '11px', color: '#7f8c8d' }}>
+                        <p className="c-report-list-surface-7fa3114f" >
                           제보일: {new Date(person.reportedBy.reportedAt).toLocaleString('ko-KR')}
                         </p>
                       </div>
@@ -219,18 +199,7 @@ export default function MyReportsModal({ isOpen, onClose, isPage = false }: Prop
 
                   <button
                     onClick={() => handleDelete(person.id)}
-                    style={{
-                      padding: '8px 12px',
-                      backgroundColor: '#e74c3c',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: '6px',
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '5px',
-                      fontSize: '13px'
-                    }}
+                    className="c-report-list-surface-79c1b563"
                     title="제보 삭제"
                   >
                     <Trash2 size={14} />

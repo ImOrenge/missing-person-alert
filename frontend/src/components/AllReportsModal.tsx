@@ -1,3 +1,4 @@
+import '../styles/components/legacy-report-lists.css';
 import React, { useState, useEffect } from 'react';
 import { X, Clock, MapPin, User, Phone, Shield } from 'lucide-react';
 import { getAuth } from 'firebase/auth';
@@ -67,138 +68,81 @@ export default function AllReportsModal({ isOpen, onClose }: Props) {
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 2000,
-        padding: '20px'
-      }}
+      className="c-report-list-surface-e545f5de"
       onClick={onClose}
     >
       <div
-        style={{
-          backgroundColor: 'white',
-          borderRadius: '12px',
-          padding: '30px',
-          maxWidth: '1000px',
-          width: '100%',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          boxShadow: '0 10px 40px rgba(0,0,0,0.3)'
-        }}
+        className="c-report-list-surface-54fd59e3"
         onClick={(e) => e.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div className="c-report-list-surface-8f530d8b" >
+          <div className="c-report-list-surface-f265ed37" >
             <Shield size={28} color="#e74c3c" />
-            <h2 style={{ margin: 0, fontSize: '24px', color: '#2c3e50' }}>
+            <h2 className="c-report-list-surface-45d46fd0" >
               전체 제보 관리 (관리자)
             </h2>
           </div>
           <button
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '28px',
-              cursor: 'pointer',
-              color: '#95a5a6'
-            }}
+            className="c-report-list-surface-2e6974c0"
           >
             <X size={24} />
           </button>
         </div>
 
         {/* 필터 버튼 */}
-        <div style={{ display: 'flex', gap: '10px', marginBottom: '20px' }}>
+        <div className="c-report-list-surface-49070029" >
           <button
             onClick={() => setFilter('all')}
-            style={{
-              padding: '8px 16px',
-              backgroundColor: filter === 'all' ? '#3498db' : '#ecf0f1',
-              color: filter === 'all' ? 'white' : '#7f8c8d',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '14px',
-              fontWeight: filter === 'all' ? 'bold' : 'normal'
-            }}
+            className="c-report-list-surface-fff2e1c5" style={{backgroundColor: filter === 'all' ? '#3498db' : '#ecf0f1', color: filter === 'all' ? 'white' : '#7f8c8d', fontWeight: filter === 'all' ? 'bold' : 'normal'}}
           >
             전체 ({reports.length})
           </button>
           <button
             onClick={() => setFilter('user_report')}
-            style={{
-              padding: '8px 16px',
-              backgroundColor: filter === 'user_report' ? '#3498db' : '#ecf0f1',
-              color: filter === 'user_report' ? 'white' : '#7f8c8d',
-              border: 'none',
-              borderRadius: '6px',
-              cursor: 'pointer',
-              fontSize: '14px',
-              fontWeight: filter === 'user_report' ? 'bold' : 'normal'
-            }}
+            className="c-report-list-surface-fff2e1c5" style={{backgroundColor: filter === 'user_report' ? '#3498db' : '#ecf0f1', color: filter === 'user_report' ? 'white' : '#7f8c8d', fontWeight: filter === 'user_report' ? 'bold' : 'normal'}}
           >
             사용자 제보
           </button>
         </div>
 
         {loading ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#95a5a6' }}>
+          <div className="c-report-list-surface-3b7e01d2" >
             로딩 중...
           </div>
         ) : filteredReports.length === 0 ? (
-          <div style={{ textAlign: 'center', padding: '40px', color: '#95a5a6' }}>
+          <div className="c-report-list-surface-3b7e01d2" >
             <p>제보된 실종자가 없습니다</p>
           </div>
         ) : (
-          <div style={{ display: 'grid', gap: '15px' }}>
+          <div className="c-report-list-surface-cb15a8a5" >
             {filteredReports.map((person) => (
               <div
                 key={person.id}
-                style={{
-                  border: '1px solid #e0e0e0',
-                  borderRadius: '8px',
-                  padding: '15px',
-                  backgroundColor: '#f9f9f9'
-                }}
+                className="c-report-list-surface-7945e932"
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
-                  <div style={{ flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '10px' }}>
-                      <h3 style={{ margin: 0, fontSize: '18px', color: '#2c3e50' }}>{person.name}</h3>
-                      <span style={{ fontSize: '14px', color: '#7f8c8d' }}>
+                <div className="c-report-list-surface-ed310ac0" >
+                  <div className="c-report-list-surface-634a28be" >
+                    <div className="c-report-list-surface-726e5ae6" >
+                      <h3 className="c-report-list-surface-4916223b" >{person.name}</h3>
+                      <span className="c-report-list-surface-7518515b" >
                         {person.age}세 · {person.gender === 'M' ? '남성' : '여성'}
                       </span>
                       {person.source === 'user_report' && (
-                        <span style={{
-                          fontSize: '11px',
-                          padding: '3px 8px',
-                          backgroundColor: '#3498db',
-                          color: 'white',
-                          borderRadius: '12px',
-                          fontWeight: 'bold'
-                        }}>
+                        <span className="c-report-list-surface-95c1f580" >
                           사용자 제보
                         </span>
                       )}
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '8px', color: '#555' }}>
+                    <div className="c-report-list-surface-3afe1fec" >
                       <MapPin size={16} />
-                      <span style={{ fontSize: '14px' }}>{person.location.address}</span>
+                      <span className="c-report-list-surface-05854e51" >{person.location.address}</span>
                     </div>
 
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '8px', color: '#555' }}>
+                    <div className="c-report-list-surface-3afe1fec" >
                       <Clock size={16} />
-                      <span style={{ fontSize: '14px' }}>
+                      <span className="c-report-list-surface-05854e51" >
                         {new Date(person.missingDate).toLocaleDateString('ko-KR', {
                           year: 'numeric',
                           month: 'long',
@@ -208,34 +152,34 @@ export default function AllReportsModal({ isOpen, onClose }: Props) {
                     </div>
 
                     {person.description && (
-                      <p style={{ margin: '8px 0 0 0', fontSize: '13px', color: '#666', lineHeight: '1.5' }}>
+                      <p className="c-report-list-surface-32afd455" >
                         {person.description}
                       </p>
                     )}
 
                     {person.reportedBy && (
-                      <div style={{ marginTop: '10px', padding: '10px', backgroundColor: '#fff3cd', borderRadius: '5px', border: '1px solid #ffc107' }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '5px' }}>
+                      <div className="c-report-list-surface-0820d21d" >
+                        <div className="c-report-list-surface-1a0e0b19" >
                           <User size={14} />
-                          <span style={{ fontSize: '12px', color: '#856404', fontWeight: 'bold' }}>
+                          <span className="c-report-list-surface-5775efad" >
                             제보자: {person.reportedBy.name}
                           </span>
                         </div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '5px', marginBottom: '5px' }}>
+                        <div className="c-report-list-surface-1a0e0b19" >
                           <Phone size={14} />
-                          <span style={{ fontSize: '12px', color: '#856404' }}>
+                          <span className="c-report-list-surface-602b118b" >
                             연락처: {person.reportedBy.phone}
                           </span>
                         </div>
                         {person.reportedBy.relation && (
-                          <p style={{ margin: '3px 0 0 0', fontSize: '11px', color: '#856404' }}>
+                          <p className="c-report-list-surface-f6061f4b" >
                             관계: {person.reportedBy.relation}
                           </p>
                         )}
-                        <p style={{ margin: '3px 0 0 0', fontSize: '11px', color: '#856404' }}>
+                        <p className="c-report-list-surface-f6061f4b" >
                           제보일: {new Date(person.reportedBy.reportedAt).toLocaleString('ko-KR')}
                         </p>
-                        <p style={{ margin: '3px 0 0 0', fontSize: '10px', color: '#6c757d', fontFamily: 'monospace' }}>
+                        <p className="c-report-list-surface-cfa1c5ec" >
                           UID: {person.reportedBy.uid}
                         </p>
                       </div>

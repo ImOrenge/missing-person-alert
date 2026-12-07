@@ -15,13 +15,13 @@ assert.equal(config.response.status, 200);
 assert.equal(config.body.success, true);
 assert.equal(Object.values(config.body.flags).every((value) => value === false), true);
 
-const publicCasesMiss = await requestJson('/api/safe182/missing-persons?limit=500');
+const publicCasesMiss = await requestJson('/api/safe182/missing-persons');
 assert.equal(publicCasesMiss.response.status, 200);
 assert.equal(publicCasesMiss.body.result, '00');
 assert.equal(Array.isArray(publicCasesMiss.body.list), true);
 assert.match(publicCasesMiss.response.headers.get('cache-control') || '', /s-maxage=300/);
 assert.equal(publicCasesMiss.response.headers.get('x-missingalert-data-cache'), 'MISS');
-const publicCasesHit = await requestJson('/api/safe182/missing-persons?limit=500');
+const publicCasesHit = await requestJson('/api/safe182/missing-persons');
 assert.equal(publicCasesHit.response.headers.get('x-missingalert-data-cache'), 'HIT');
 
 const search = await requestJson('/api/search?q=%EC%84%9C%EC%9A%B8&tab=cases');

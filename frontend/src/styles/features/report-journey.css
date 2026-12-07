@@ -1,0 +1,104 @@
+.f-public-reports, .f-report-wizard, .f-report-receipt { color: #122c4b; overflow-wrap: anywhere; }
+.c-portal-content .f-public-reports .c-filter-panel,
+.f-public-reports .f-report-notice,
+.c-portal-content .f-report-wizard,
+.c-portal-content .f-report-receipt {
+  border: 1px solid #cddbeb; border-radius: 12px; background: white;
+}
+.c-portal-content .f-public-reports .c-filter-panel { padding: clamp(15px,2vw,24px); }
+.f-public-reports .c-filter-panel > div { gap: 12px; }
+.f-public-reports .c-filter-panel label { min-width: 0; }
+.f-public-reports .c-filter-panel :is(input,select) {
+  min-height: 50px; border: 1px solid #9badc1; border-radius: 9px;
+  color: #152f4d; font-size: 1rem;
+}
+.f-public-reports .c-filter-panel input { border: 2px solid #255aca; }
+.f-public-reports .c-filter-panel input::placeholder { color: #576e86; }
+.f-public-reports .c-filter-panel svg { bottom: 16px; color: #194fc7; }
+.f-public-reports__reset { min-height: 44px; color: #1748b0; text-decoration: underline; font-weight: 700; }
+.f-public-reports__count {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+  gap: 8px; color: #40566f; font-size: .9rem;
+}
+.f-public-reports__count strong { font-size: 1.2rem; color: #112d4d; }
+.f-public-reports__count span:last-child { display: flex; align-items: center; gap: 6px; color: #006759; }
+.f-public-reports .f-report-notice { padding: clamp(20px,3vw,36px); }
+.f-report-notice > svg { color: #007467; margin-bottom: 12px; }
+.f-report-notice h2 { font-size: 1.2rem; font-weight: 700; }
+.f-report-notice p { margin-top: 6px; color: #40566e; }
+.f-report-notice p[role="alert"] { color: #a22c1d; }
+.f-report-notice > div { display: flex; flex-wrap: wrap; gap: 8px; }
+.f-report-notice button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  margin-top: 16px; min-height: 46px; padding: 8px 18px; border: 1px solid #a5b8cc;
+  border-radius: 9px; color: #17395a; font-weight: 700;
+}
+.f-report-notice button:last-child { color: white; background: #194fc7; border-color: #194fc7; }
+.f-public-reports .f-public-reports__grid {
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,350px),1fr)); gap: 18px;
+}
+.f-public-reports .c-public-report-card {
+  padding: clamp(16px,2vw,22px); gap: 14px; border: 1px solid #cddbeb; border-radius: 12px;
+}
+.f-public-reports .c-public-report-card__identity { align-items: center; }
+.f-public-reports .c-public-report-card__photo { border-radius: 9px; overflow: hidden; }
+.f-public-reports .c-public-report-card__heading h3 { margin-top: 4px; font-size: 1.35rem; }
+.f-public-reports .c-public-report-card__badge {
+  color: #1443a4; background: #e7efff; border: 0; border-radius: 6px; font-weight: 700;
+}
+.f-public-reports .c-public-report-card__status { color: #00675d; font-weight: 700; }
+.f-public-reports .c-public-report-card > .c-public-report-card__facts {
+  padding: 14px; background: #eef4fa; border-radius: 9px; color: #183454;
+}
+.f-public-reports .c-public-report-card > .c-public-report-card__facts dd { font-weight: 700; }
+.f-public-reports .c-public-report-card__description { padding: 0; border: 0; font-size: 1rem; }
+.f-public-reports .c-public-report-card__description p { line-height: 1.65; }
+.f-public-reports .c-public-report-card__note { color: #475f76; font-size: .875rem; }
+.f-report-person-details { border-block: 1px solid #dbe4ed; }
+.f-report-person-details summary { cursor: pointer; min-height: 44px; padding-block: 10px; color: #1547ac; font-weight: 700; }
+.f-report-person-details dl { padding-bottom: 12px; }
+.f-public-reports .c-public-report-card__actions :is(button,a) { flex: 1 1 8rem; border-radius: 9px; min-height: 46px; }
+.f-public-reports .c-public-report-card__actions button { border-color: #194fc7; background: #194fc7; color: white; }
+
+.c-portal-content .f-report-wizard > .f-report-progress {
+  border-radius: 12px 12px 0 0; padding: clamp(16px,2.5vw,28px);
+  background: #102b4b; color: white;
+}
+.f-report-progress__heading { display: flex; align-items: center; gap: 12px; }
+.f-report-progress__heading > span {
+  flex: none; border-radius: 8px; background: #d9f6ef; color: #005a50;
+  padding: 5px 10px; font-weight: 700;
+}
+.f-report-wizard .f-report-progress h2 { color: white; line-height: 1.45; scroll-margin-top: 56px; }
+.f-report-progress ol { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 20px; }
+.f-report-progress li {
+  display: flex; align-items: center; gap: 8px; border-top: 4px solid #67829d;
+  padding-top: 10px; font-size: .9375rem; color: #d7e2ef;
+}
+.f-report-progress li > span {
+  display: grid; place-items: center; flex: none; width: 26px; height: 26px;
+  border: 1px solid #a8bbd1; border-radius: 50%;
+}
+.f-report-progress li[aria-current="step"] { color: #fff; font-weight: 700; border-color: #fff; }
+.f-report-progress li[aria-current="step"] > span { background: white; color: #17365a; }
+.f-report-progress li[data-complete="true"] { border-color: #58ddc5; color: #9ef4e5; }
+.f-report-fields :is(aside,section,fieldset,button,select,textarea,input:not([type="radio"]):not([type="checkbox"]),a[href="tel:112"]),
+.f-report-fields [aria-label="이 단계의 완료 조건"] { border-radius: 9px; }
+.f-report-fields aside[aria-label="제보 공개 범위"] { border-color: #194fc7; background: #edf4ff; }
+.f-report-fields aside[aria-label="제보 공개 범위"] p { margin-top: 4px; }
+.f-report-fields fieldset button[aria-pressed="true"] { border-color: #194fc7; box-shadow: inset 0 0 0 1px #194fc7; }
+.f-report-navigation { gap: 10px; background: #f3f7fb; border-radius: 0 0 12px 12px; }
+.f-report-navigation button, .f-report-receipt button { min-height: 48px; border-radius: 9px; }
+.f-report-navigation button:last-child, .f-report-receipt button { background: #194fc7; color: white; }
+@media(max-width:600px) {
+  .f-public-reports .c-filter-panel > div { gap: 9px; }
+  .f-public-reports .c-filter-panel :is(input,select) { min-height: 46px; }
+  .f-public-reports .c-filter-panel svg { bottom: 14px; }
+  .f-public-reports .c-public-report-card__photo { width: 80px; min-height: 100px; }
+  .f-public-reports .c-public-report-card__photo img { width: 80px; height: 100px; }
+  .f-report-wizard .f-report-progress h2 { font-size: 1.075rem; }
+  .f-report-progress ol { gap: 4px; margin-top: 15px; }
+  .f-report-progress li { flex-direction: column; text-align: center; gap: 4px; font-size: .8125rem; }
+  .f-report-progress li > span { width: 23px; height: 23px; }
+  .f-report-fields { padding: 15px; }
+}

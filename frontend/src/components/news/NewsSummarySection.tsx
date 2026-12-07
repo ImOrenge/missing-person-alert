@@ -14,18 +14,18 @@ interface NewsSummarySectionProps {
 
 export default function NewsSummarySection({ items, loading, error, onRetry, onOpenAll, onOpenArticle }: NewsSummarySectionProps) {
   return (
-    <section className="border-b border-slate-200 py-8 lg:py-10" aria-labelledby="dashboard-news-title" data-naver-search-results>
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section className="home-news" aria-labelledby="dashboard-news-title" data-naver-search-results>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-[10px] font-black uppercase tracking-[0.18em] text-[#008f3e]">NAVER SEARCH RESULTS</p>
-          <h2 id="dashboard-news-title" className="mt-2 text-xl font-black text-slate-950">실종자 관련 최신 뉴스</h2>
+
+          <h2 id="dashboard-news-title" className="text-xl font-bold text-slate-950">실종자 관련 최신 뉴스</h2>
           <p className="mt-1 text-sm text-slate-500">NAVER에서 “실종”으로 검색한 최신 결과입니다.</p>
         </div>
-        <button type="button" onClick={onOpenAll} className="inline-flex w-fit items-center gap-1 text-sm font-black text-[#1e3a5f] hover:underline">
+        <button type="button" onClick={onOpenAll} className="inline-flex w-fit items-center gap-1 text-sm font-bold text-[var(--portal-navy-800)] hover:underline">
           전체 뉴스 보기 <ArrowRight size={15} />
         </button>
       </div>
-      <div className="mt-6 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
+      <div className="mt-3">
         <NewsList
           items={items.slice(0, 5)}
           variant="compact"

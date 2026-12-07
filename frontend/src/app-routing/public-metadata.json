@@ -1,0 +1,38 @@
+{
+  "/": {
+    "title": "전국 실종자 현황·지도·지역 알림 | MissingAlert",
+    "heading": "전국 실종자 현황 및 실종 알림",
+    "description": "경찰청 안전Dream 공개 데이터를 기반으로 전국 실종자 현황과 최근 실종 정보, 지역별 실종자 명단을 확인하고 관심 지역 알림을 설정하세요.",
+    "ogTitle": "MissingAlert - 전국 실종자 현황과 지역 알림"
+  },
+  "/map": {
+    "title": "전국 실종자 지도 | MissingAlert",
+    "heading": "전국 실종자 지도",
+    "description": "공개 수색 중인 실종자의 발생 지역을 전국 지도와 목록에서 확인하고 지역과 유형별로 찾아보세요."
+  },
+  "/statistics": {
+    "title": "경찰청 연도별 실종 신고·발견 통계 | MissingAlert",
+    "heading": "경찰청 연도별 실종 신고 통계",
+    "description": "경찰청 공공데이터의 연도별 실종 신고 접수와 해제·미해제 건수를 비교하고 통계의 집계 기준을 확인하세요."
+  },
+  "/about/transparency": {
+    "title": "실종 정보 공개 종료와 정정 요청 | MissingAlert 운영 안내",
+    "heading": "공개 정보 관리와 정정 요청",
+    "description": "실종 정보의 갱신 상태, 공개 종료 후 사진과 전단지 처리, 잘못된 정보의 정정·공개 중단 요청 방법과 참여 지표의 의미를 확인하세요."
+  },
+  "/about/data": {
+    "title": "실종자 공개 정보 출처와 갱신 기준 | MissingAlert",
+    "heading": "실종자 공개 정보 출처와 갱신 기준",
+    "description": "MissingAlert가 경찰청 안전Dream 공개 정보를 확인하고 갱신하는 기준과 종결 사건 및 개인정보를 처리하는 방법을 안내합니다."
+  },
+  "/impact": {
+    "title": "공익성과와 측정 방법론 | MissingAlert",
+    "heading": "공익성과와 측정 방법론",
+    "description": "공개 실종정보의 노출·상세조회·공유·공식 경로 이동을 승인된 월별 집계와 방법론으로 확인하세요."
+  },
+  "/alerts": {
+    "title": "지역별 실종자 알림 설정 | MissingAlert",
+    "heading": "지역별 실종자 알림",
+    "description": "관심 지역과 사건을 선택하고 기기 알림을 설정하는 방법, 알림 수신 조건과 경찰 실종경보문자와의 차이를 확인하세요."
+  }
+}

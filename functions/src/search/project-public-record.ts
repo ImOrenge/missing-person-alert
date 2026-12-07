@@ -1,3 +1,4 @@
+import {projectFinder, type Row} from "./official-cases";
 import {PublicSearchItem} from "./contracts";
 
 const asString = (value: unknown, maxLength: number): string =>
@@ -14,13 +15,6 @@ const asHttpUrl = (value: unknown): string | undefined => {
   }
 };
 
-const coarseRegion = (value: unknown): string | undefined => {
-  const address = asString(value, 200);
-  if (!address) return undefined;
-  const tokens = address.split(" ").filter(Boolean);
-  return tokens.slice(0, Math.min(2, tokens.length)).join(" ");
-};
-
 const toIsoString = (value: unknown): string | undefined => {
   if (typeof value === "string") {
     const parsed = Date.parse(value);
@@ -34,24 +28,25 @@ const toIsoString = (value: unknown): string | undefined => {
 };
 
 export const projectOfficialCaseSearchItem = (id: string, data: Record<string, unknown>): PublicSearchItem | null => {
-  if (data.source !== "api" || data.status !== "active" || data.seoVisible !== true) return null;
-  const title = asString(data.name, 80);
-  if (!title) return null;
-  const location = data.location && typeof data.location === "object" ? data.location as Record<string, unknown> : {};
-  const photos = Array.isArray(data.photos) ? data.photos : [];
+  const row = projectFinder(id, data);
+  return row ? projectCaseRow(row, data) : null;
+};
+
+export function projectCaseRow({item}: Row, data: Record<string, unknown>): PublicSearchItem {
   return {
-    id,
+    id: item.id,
     kind: "case",
-    title,
-    summary: asString(data.clothes || data.description, 240) || "공식 공개 수색 정보",
-    regionLabel: coarseRegion(location.address),
-    thumbnailUrl: asHttpUrl(photos[0] || data.photo),
+    title: item.name,
+    summary: item.features.join(" · ") || "공식 공개 수색 정보",
+    regionLabel: item.region,
+    thumbnailUrl: item.photoUrl ? item.photoUrl + "?size=thumb" : undefined,
+    missingDate: item.missingDate || undefined,
     statusLabel: "수색 중",
     sourceLabel: "경찰청 안전Dream 공식정보",
     publishedAt: toIsoString(data.updatedAt || data.missingDate),
-    href: `/missing/${encodeURIComponent(id)}`,
+    href: item.href,
   };
-};
+}
 
 export const projectPublicReportSearchItem = (id: string, data: Record<string, unknown>): PublicSearchItem | null => {
   if (data.visibility !== "public" || !["approved", "forwarded", "confirmed"].includes(String(data.status))) return null;

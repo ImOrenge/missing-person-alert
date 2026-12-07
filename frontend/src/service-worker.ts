@@ -8,20 +8,32 @@ import { registerRoute, setCatchHandler } from 'workbox-routing';
 import { StaleWhileRevalidate, NetworkFirst, CacheFirst, NetworkOnly } from 'workbox-strategies';
 import { initializeApp } from 'firebase/app';
 import { getMessaging } from 'firebase/messaging/sw';
+import { isPrivateResource } from './utils/privateResource';
 import { firebaseConfig } from './services/firebaseConfig';
 
 declare const self: (ServiceWorkerGlobalScope & typeof globalThis) & { __WB_MANIFEST: any };
 
 const OFFLINE_HTML_URL = 'offline.html';
 const PRECACHE_ASSETS = [
-  ...(self.__WB_MANIFEST || []),
-  { url: OFFLINE_HTML_URL, revision: '1.0.0' }
+  ...(self.__WB_MANIFEST || []).filter((entry: {url: string}) => !/(^|\/)index\.html$/.test(entry.url)),
+  { url: OFFLINE_HTML_URL, revision: 'privacy-20261207' }
 ];
 
 clientsClaim();
 
 precacheAndRoute(PRECACHE_ASSETS);
 cleanupOutdatedCaches();
+
+// Match cross-origin API deployments too. A cached response cannot prove that
+// a case is still public. Bypass the browser HTTP cache as well as Workbox.
+registerRoute(({url}) => isPrivateResource(url, self.location.origin), new NetworkOnly({fetchOptions: {cache: 'no-store'}}));
+self.addEventListener('activate', event => {
+  event.waitUntil(self.caches.keys().then(names => Promise.all(names.map(async name => {
+    const cache = await self.caches.open(name);
+    const stale = (await cache.keys()).filter(req => isPrivateResource(new URL(req.url), self.location.origin));
+    await Promise.all(stale.map(req => cache.delete(req)));
+  }))));
+});
 
 try {
   const messagingApp = initializeApp(firebaseConfig);
@@ -56,11 +68,6 @@ registerRoute(
       })
     ]
   })
-);
-
-registerRoute(
-  ({ url }) => url.origin === self.location.origin && url.pathname.startsWith('/api/'),
-  new NetworkOnly()
 );
 
 self.addEventListener('notificationclick', (event) => {

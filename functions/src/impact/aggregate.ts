@@ -1,3 +1,4 @@
+import {addAnonymousCounts, dailyCounters} from "./counters";
 import {BigQuery} from "@google-cloud/bigquery";
 import * as admin from "firebase-admin";
 import * as logger from "firebase-functions/logger";
@@ -30,6 +31,7 @@ const previousMonth = (month: string): string => {
 const queryEventCounts = async (bigQuery: BigQuery, startSuffix: string, endSuffix: string): Promise<{events: ImpactEvents; estimatedUsers: number}> => {
   const projectId = process.env.GCLOUD_PROJECT || process.env.GOOGLE_CLOUD_PROJECT;
   const datasetId = ga4DatasetId.value().trim();
+  if (!datasetId) return {events: emptyImpactEvents(), estimatedUsers: 0};
   if (!projectId || !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/i.test(projectId)) throw new Error("GA4 BigQuery project is not configured or invalid");
   if (!/^[A-Za-z0-9_]{1,1024}$/.test(datasetId)) throw new Error("GA4 BigQuery dataset is not configured or invalid");
   const eventNames = Object.keys(IMPACT_EVENT_FIELD_MAP);
@@ -61,14 +63,17 @@ const queryEventCounts = async (bigQuery: BigQuery, startSuffix: string, endSuff
 };
 
 const aggregateOneDay = async (db: admin.firestore.Firestore, bigQuery: BigQuery, dateKey: string, timeZone: string): Promise<void> => {
-  const result = await queryEventCounts(bigQuery, dateSuffix(dateKey), dateSuffix(dateKey));
+  const [result, local] = await Promise.all([
+    queryEventCounts(bigQuery, dateSuffix(dateKey), dateSuffix(dateKey)),
+    db.collection(dailyCounters).doc(dateKey).get(),
+  ]);
   await db.collection("impact_daily").doc(dateKey).set({
     date: dateKey,
     timezone: timeZone,
-    events: result.events,
+    events: addAnonymousCounts(result.events, [local.data()?.counts ?? {}]),
     estimatedUsers: result.estimatedUsers,
     aggregation: {
-      source: "ga4_bigquery",
+      source: "anonymous_and_legacy_ga4",
       window: "D-3_to_D-1_rebuild",
       queryVersion: IMPACT_QUERY_VERSION,
       lastAggregatedAt: admin.firestore.FieldValue.serverTimestamp(),
@@ -93,11 +98,15 @@ const ensureDataQualityIssues = async (db: admin.firestore.Firestore, month: str
 
 const rebuildMonthlyDraft = async (db: admin.firestore.Firestore, bigQuery: BigQuery, month: string, timeZone: string): Promise<void> => {
   const bounds = monthBounds(month);
-  const [dailySnapshot, activeSnapshot, previousDraft, rawMonthly] = await Promise.all([
-    db.collection("impact_daily").where("date", ">=", bounds.start).where("date", "<=", bounds.end).get(),
+  const end = [bounds.end, dateKeyDaysAgoInTimeZone(1, timeZone)].sort()[0];
+  const [dailySnapshot, activeSnapshot, previousDraft, rawMonthly, localMonthly] = await Promise.all([
+    db.collection("impact_daily").where("date", ">=", bounds.start).where("date", "<=", end).get(),
     db.collection("missingPersons").where("status", "==", "active").get(),
     db.collection("impact_monthly_drafts").doc(previousMonth(month)).get(),
-    queryEventCounts(bigQuery, dateSuffix(bounds.start), dateSuffix(bounds.end)),
+    // Validate completed days only. Including today before its nightly rebuild
+    // would flag every active month as a mismatch.
+    queryEventCounts(bigQuery, dateSuffix(bounds.start), dateSuffix(end)),
+    db.collection(dailyCounters).where("date", ">=", bounds.start).where("date", "<=", end).get(),
   ]);
   const dailyEvents = dailySnapshot.docs.map((doc) => doc.data().events as ImpactEvents);
   const activeCases = activeSnapshot.docs.filter((doc) => {
@@ -112,13 +121,16 @@ const rebuildMonthlyDraft = async (db: admin.firestore.Firestore, bigQuery: BigQ
     timezone: timeZone,
     previousEvents: previousDraft.exists ? previousDraft.data()?.events as ImpactEvents : null,
   });
-  const mismatchFields = Object.values(IMPACT_EVENT_FIELD_MAP).filter((field) => draft.events[field] !== rawMonthly.events[field]);
+  const expected = addAnonymousCounts(rawMonthly.events, localMonthly.docs.map(doc => doc.data().counts ?? {}));
+  const mismatchFields = Object.values(IMPACT_EVENT_FIELD_MAP).filter((field) => draft.events[field] !== expected[field]);
   const anomalies = [...draft.anomalies, ...mismatchFields.map((field) => `${field}_daily_raw_mismatch`)];
   await db.collection("impact_monthly_drafts").doc(month).set({
     ...draft,
     anomalies,
     aggregation: {
       ...draft.aggregation,
+      source: "anonymous_and_legacy_ga4",
+      methodologyVersion: 2,
       lastAggregatedAt: admin.firestore.FieldValue.serverTimestamp(),
       rawMonthlyValidated: mismatchFields.length === 0,
     },

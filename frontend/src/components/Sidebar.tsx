@@ -1,3 +1,4 @@
+import { caseThumbnail } from '../utils/casePhoto';
 import React from 'react';
 import { Filter, User, Clock, MapPin, X, MessageCircle, Search, Eye } from 'lucide-react';
 import { useEmergencyStore } from '../stores/emergencyStore';
@@ -95,20 +96,20 @@ export default function Sidebar({ onShowFilters, showFilters, onClose }: Props) 
   const setHoveredPersonId = useEmergencyStore(state => state.setHoveredPersonId);
 
   return (
-    <div className="w-full h-full md:w-80 bg-white md:border-r border-gray-200 flex flex-col shadow-lg">
+    <div className="w-full h-full md:w-80 bg-white md:border-r border-gray-200 flex flex-col ">
       {/* 헤더 */}
       <div className="p-4 border-b border-gray-200 bg-gray-50">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-bold text-gray-800">실종자 목록</h2>
           <div className="flex items-center gap-2">
-            <span className="px-2.5 py-1 bg-red-100 text-red-700 rounded-full text-sm font-semibold">
+            <span className="px-2.5 py-1 bg-red-100 text-red-700 rounded-sm text-sm font-semibold">
               {filteredPersons.length}명
             </span>
             {/* 모바일 닫기 버튼 */}
             {onClose && (
               <button
                 onClick={onClose}
-                className="md:hidden p-2 hover:bg-gray-200 rounded-lg transition-colors"
+                className="md:hidden p-2 hover:bg-gray-200 rounded-sm transition-colors"
               >
                 <X size={20} />
               </button>
@@ -118,7 +119,7 @@ export default function Sidebar({ onShowFilters, showFilters, onClose }: Props) 
 
         <button
           onClick={onShowFilters}
-          className={`w-full flex items-center justify-center gap-2 px-4 py-2 rounded-lg transition-colors ${
+          className={`w-full flex items-center justify-center gap-2 px-4 py-2 rounded-sm transition-colors ${
             showFilters
               ? 'bg-red-600 text-white'
               : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
@@ -132,7 +133,7 @@ export default function Sidebar({ onShowFilters, showFilters, onClose }: Props) 
       {/* 실종자 리스트 */}
       <div className="flex-1 overflow-y-auto">
         {filteredPersons.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-full text-gray-400">
+          <div className="flex flex-col items-center justify-center h-full text-slate-500">
             <User size={48} className="mb-2" />
             <p>실종자 정보가 없습니다</p>
           </div>
@@ -167,7 +168,7 @@ export default function Sidebar({ onShowFilters, showFilters, onClose }: Props) 
                   ref={impressionRef}
                   className={`p-4 cursor-pointer transition-all ${
                     isHighlighted
-                      ? 'bg-red-50 border-l-4 border-red-500 shadow-md'
+                      ? 'bg-red-50 border-l-4 border-red-500 '
                       : 'hover:bg-gray-50'
                   }`}
                   onClick={() => {
@@ -182,9 +183,9 @@ export default function Sidebar({ onShowFilters, showFilters, onClose }: Props) 
                   <div className="flex-shrink-0">
                     {hasPhoto && (
                       <img
-                        src={primaryPhoto as string}
+                        {...caseThumbnail(primaryPhoto as string, '80px')}
                         alt={person.name}
-                        className="w-16 h-16 rounded-lg object-cover"
+                        className="w-16 h-16 rounded-sm object-contain"
                         onError={(e) => {
                           const target = e.target as HTMLImageElement;
                           target.style.display = 'none';
@@ -195,10 +196,10 @@ export default function Sidebar({ onShowFilters, showFilters, onClose }: Props) 
                       />
                     )}
                     <div
-                      className="w-16 h-16 rounded-lg bg-gray-200 flex items-center justify-center"
+                      className="w-16 h-16 rounded-sm bg-gray-200 flex items-center justify-center"
                       style={{ display: hasPhoto ? 'none' : 'flex' }}
                     >
-                      <User size={32} className="text-gray-400" />
+                      <User size={32} className="text-slate-500" />
                     </div>
                   </div>
 
@@ -208,7 +209,7 @@ export default function Sidebar({ onShowFilters, showFilters, onClose }: Props) 
                       <h3 className="font-bold text-gray-900 truncate">
                         {person.name}
                       </h3>
-                      <span className={`flex-shrink-0 px-2 py-0.5 ${getTypeColor(person.type)} text-white text-xs rounded-full`}>
+                      <span className={`flex-shrink-0 px-2 py-0.5 ${getTypeColor(person.type)} text-white text-sm rounded-sm`}>
                         {getTypeLabel(person.type)}
                       </span>
                     </div>
@@ -225,8 +226,8 @@ export default function Sidebar({ onShowFilters, showFilters, onClose }: Props) 
 
                       {person.clothes && (
                         <div className="flex items-start gap-1">
-                          <span className="text-xs">👕</span>
-                          <span className="truncate text-xs">{person.clothes}</span>
+                          <span className="text-sm">👕</span>
+                          <span className="truncate text-sm">{person.clothes}</span>
                         </div>
                       )}
 
@@ -243,16 +244,16 @@ export default function Sidebar({ onShowFilters, showFilters, onClose }: Props) 
                   </div>
                 </div>
 
-                <div className="mt-3 flex flex-wrap gap-2 text-xs font-medium">
-                  <div className={`flex items-center gap-1 rounded-lg px-2 py-1 ${statusClasses}`}>
+                <div className="mt-3 flex flex-wrap gap-2 text-sm font-medium">
+                  <div className={`flex items-center gap-1 rounded-sm px-2 py-1 ${statusClasses}`}>
                     <Search size={14} />
                     <span>{statusLabel}</span>
                   </div>
-                  <div className="flex items-center gap-1 rounded-lg bg-blue-50 px-2 py-1 text-blue-600">
+                  <div className="flex items-center gap-1 rounded-sm bg-blue-50 px-2 py-1 text-blue-600">
                     <Eye size={14} />
                     <span>{formatViewCount(person.viewCount || 0)}</span>
                   </div>
-                  <div className="flex items-center gap-1 rounded-lg bg-gray-100 px-2 py-1 text-gray-600">
+                  <div className="flex items-center gap-1 rounded-sm bg-gray-100 px-2 py-1 text-gray-600">
                     <MessageCircle size={14} />
                     <span>{totalComments.toLocaleString()}</span>
                   </div>

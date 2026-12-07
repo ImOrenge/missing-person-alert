@@ -90,6 +90,8 @@ const publicReports = [
 ];
 
 async function installApiMocks(page, flags = enabledFlags) {
+  await page.route('**/api/safe182/missing-persons', route => route.fulfill({json:{result:'00',list:[],totalCount:0,capped:false}}));
+
   await page.route('**/api/config/ui*', (route) => route.fulfill({
     status: 200,
     contentType: 'application/json',
@@ -160,8 +162,8 @@ test('feature-on home follows the first redesign search-to-action information fl
   await dismissLegacyOverlays(page);
 
   const searchPanel = page.locator('#dashboard-search');
-  await expect(searchPanel.getByRole('heading', { name: '실종자·지역·인상착의 통합 검색' })).toBeVisible();
-  await expect(page.locator('aside')).toHaveCount(0);
+  await expect(searchPanel.getByRole('heading', { name: '전국 실종자 현황 및 실종 알림' })).toBeVisible();
+  await expect(page.getByRole('complementary', {name:'사이드바'})).toHaveCount(0);
   await expect(page.getByRole('navigation', { name: '홈 섹션 바로가기' })).toHaveCount(0);
 
   const expectedSections = [
@@ -183,7 +185,7 @@ test('feature-on home follows the first redesign search-to-action information fl
   await page.screenshot({
     path: path.resolve('artifacts/reporting-refactor/browser/feature-on-home-desktop.png'),
   });
-  await searchPanel.getByPlaceholder('이름·지역·인상착의를 입력하세요').fill('서울');
+  await searchPanel.getByRole('textbox', {name:'검색어',exact:true}).fill('서울');
   await searchPanel.getByRole('button', { name: '검색', exact: true }).click();
   await expect(page).toHaveURL(/\/search\?q=%EC%84%9C%EC%9A%B8$/);
 });
@@ -207,7 +209,7 @@ test('feature-on explorer renders reviewed reports in cards mode', async ({ page
   await installApiMocks(page);
   await page.goto('/map?view=cards');
   await dismissLegacyOverlays(page);
-  await expect(page.getByText('지도·목록 통합 탐색')).toBeVisible();
+  await expect(page.getByRole('heading', {name:'전국 실종자 지도'})).toBeVisible();
   await expect(page.getByRole('heading', { name: '승인 공개 제보 1건' })).toBeVisible();
   await expect(page.getByText('운영 검토 완료')).toBeVisible();
   await expect(page.getByText('서울 중구 인근').first()).toBeVisible();
@@ -216,19 +218,19 @@ test('feature-on explorer renders reviewed reports in cards mode', async ({ page
   });
 });
 
-test('sidebar flattens public navigation and groups personal tools inside profile', async ({ page }) => {
+test('header exposes public navigation and profile keeps personal tabs', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await installApiMocks(page);
   await page.goto('/profile');
   await dismissLegacyOverlays(page);
 
-  const globalSidebar = page.getByRole('complementary', { name: '사이드바' });
-  await expect(globalSidebar.getByRole('button', { name: '현황', exact: true })).toBeVisible();
-  await expect(globalSidebar.getByRole('button', { name: '내 프로필', exact: true })).toHaveAttribute('aria-current', 'page');
-  await expect(globalSidebar.getByRole('button', { name: /내 제보/ })).toHaveCount(0);
-  await expect(globalSidebar.getByRole('button', { name: /관심 알림/ })).toHaveCount(0);
+  const globalNavigation = page.getByRole('navigation', { name: '주요 메뉴' });
+  await expect(globalNavigation.getByRole('button', { name: '홈', exact: true })).toBeVisible();
+  await expect(page.getByRole('complementary', { name: '사이드바' })).toHaveCount(0);
+  await expect(globalNavigation.getByRole('button', { name: /내 제보/ })).toHaveCount(0);
+  await expect(globalNavigation.getByRole('button', { name: /관심 알림/ })).toHaveCount(0);
 
-  const profileMenu = page.getByRole('complementary', { name: '프로필 메뉴' });
+  const profileMenu = page.getByRole('navigation', { name: '프로필 메뉴' });
   await expect(profileMenu.getByRole('button', { name: /내 정보/ })).toHaveAttribute('aria-current', 'page');
   await profileMenu.getByRole('button', { name: /내 제보/ }).click();
   await expect(page).toHaveURL(/\/reports$/);
@@ -243,9 +245,12 @@ test('sidebar flattens public navigation and groups personal tools inside profil
 
 test('feature-off search uses the documented safe fallback', async ({ page }) => {
   await installApiMocks(page, Object.fromEntries(Object.keys(enabledFlags).map((name) => [name, false])));
+  await page.route('**/api/search/official-cases', route => route.fulfill({
+    json: {success: true, items: [], total: 0, hasMore: false, page: 1},
+  }));
   await page.goto('/search?q=서울');
   await dismissLegacyOverlays(page);
-  await expect(page.getByRole('heading', { name: '통합 검색을 준비하고 있습니다' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '기억나는 특징으로 공식 사건 찾기' })).toBeVisible();
   await expect(page.getByRole('button', { name: '지도에서 찾기' })).toBeVisible();
 });
 

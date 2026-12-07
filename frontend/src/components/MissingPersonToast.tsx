@@ -37,9 +37,9 @@ export default function MissingPersonToast({ persons, onClose }: MissingPersonTo
   if (!currentPerson) return null;
 
   return (
-    <div className="relative bg-gradient-to-br from-slate-700 to-slate-800 text-white rounded-lg shadow-2xl p-4 min-w-[350px] max-w-[400px] border border-red-500/30">
+    <div className="relative bg-slate-800 text-white rounded-sm  p-4 min-w-[350px] max-w-[400px] border border-red-500/30">
       {/* 카운터 배지 */}
-      <div className="absolute -top-2 -right-2 bg-red-500 text-white font-bold rounded-full w-8 h-8 flex items-center justify-center shadow-lg">
+      <div className="absolute -top-2 -right-2 bg-red-500 text-white font-bold rounded-full w-8 h-8 flex items-center justify-center ">
         {persons.length}
       </div>
 
@@ -57,7 +57,7 @@ export default function MissingPersonToast({ persons, onClose }: MissingPersonTo
           🚨 실종자 알림
         </h3>
         {persons.length > 1 && (
-          <p className="text-xs text-white/80 mt-1">
+          <p className="text-sm text-white/80 mt-1">
             {currentIndex + 1} / {persons.length}명
           </p>
         )}
@@ -80,14 +80,14 @@ export default function MissingPersonToast({ persons, onClose }: MissingPersonTo
             </div>
 
             {currentPerson.location?.address && (
-              <div className="bg-slate-600/50 rounded-lg p-2 border border-slate-500/30">
-                <p className="text-xs text-slate-300">실종 장소</p>
+              <div className="bg-slate-600/50 rounded-sm p-2 border border-slate-500/30">
+                <p className="text-sm text-slate-300">실종 장소</p>
                 <p className="text-sm font-semibold">{currentPerson.location.address}</p>
               </div>
             )}
 
             {currentPerson.missingDate && (
-              <p className="text-xs text-slate-300">
+              <p className="text-sm text-slate-300">
                 실종일: {(() => {
                   const date = new Date(currentPerson.missingDate);
                   if (isNaN(date.getTime())) {
@@ -104,7 +104,7 @@ export default function MissingPersonToast({ persons, onClose }: MissingPersonTo
             )}
 
             {currentPerson.description && (
-              <p className="text-xs text-slate-200 line-clamp-2">
+              <p className="text-sm text-slate-200 line-clamp-2">
                 {currentPerson.description}
               </p>
             )}
@@ -117,7 +117,7 @@ export default function MissingPersonToast({ persons, onClose }: MissingPersonTo
         <div className="flex items-center justify-center gap-4 mt-4 pt-3 border-t border-slate-600/50">
           <button
             onClick={handlePrev}
-            className="p-1.5 hover:bg-slate-600/50 rounded-lg transition-colors"
+            className="p-1.5 hover:bg-slate-600/50 rounded-sm transition-colors"
           >
             <ChevronLeft size={20} />
           </button>
@@ -137,7 +137,7 @@ export default function MissingPersonToast({ persons, onClose }: MissingPersonTo
 
           <button
             onClick={handleNext}
-            className="p-1.5 hover:bg-slate-600/50 rounded-lg transition-colors"
+            className="p-1.5 hover:bg-slate-600/50 rounded-sm transition-colors"
           >
             <ChevronRight size={20} />
           </button>
@@ -146,7 +146,7 @@ export default function MissingPersonToast({ persons, onClose }: MissingPersonTo
 
       {/* 하단 안내 */}
       <div className="mt-3 pt-3 border-t border-slate-600/50">
-        <p className="text-xs text-slate-300 text-center">
+        <p className="text-sm text-slate-300 text-center">
           발견 시 즉시 <span className="font-bold text-red-400">112</span> 또는 <span className="font-bold text-red-400">182</span>로 신고해주세요
         </p>
       </div>

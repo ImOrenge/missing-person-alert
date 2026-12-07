@@ -44,16 +44,16 @@ export const syncAlgoliaOfficialCase = onDocumentWritten({
   ...commonOptions,
   document: "missingPersons/{documentId}",
 }, async (event) => {
-  const after = event.data?.after;
-  await syncDocument("case", event.params.documentId, after?.exists ? after.data() : undefined);
+  const current = await getDb().collection("missingPersons").doc(event.params.documentId).get();
+  await syncDocument("case", current.id, current.data());
 });
 
 export const syncAlgoliaPublicReport = onDocumentWritten({
   ...commonOptions,
   document: "publicReports/{documentId}",
 }, async (event) => {
-  const after = event.data?.after;
-  await syncDocument("report", event.params.documentId, after?.exists ? after.data() : undefined);
+  const current = await getDb().collection("publicReports").doc(event.params.documentId).get();
+  await syncDocument("report", current.id, current.data());
 });
 
 export const syncAlgoliaNewsArticle = onDocumentWritten({

@@ -16,6 +16,7 @@ if (!active.includes("&lt;script&gt;alert(1)&lt;/script&gt;")) throw new Error("
 if (!active.includes(SHARE_FALLBACK_IMAGE) || active.includes("javascript:alert")) throw new Error("unsafe image URLs must fall back");
 
 const unavailable = buildUnavailableShareHtml();
+if (!unavailable.includes("/shares") || unavailable.includes('http-equiv="refresh"')) throw new Error("withdrawal guidance must remain visible");
 if (!unavailable.includes("noindex,nofollow,noarchive") || unavailable.includes("case-1")) throw new Error("unavailable page must be generic");
 
 console.log("share page HTML contract passed");

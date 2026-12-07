@@ -1,5 +1,5 @@
 import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, Timestamp, onSnapshot } from 'firebase/firestore';
+import { getFirestore, connectFirestoreEmulator, collection, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, query, where, orderBy, limit, Timestamp, onSnapshot } from 'firebase/firestore';
 import {
   getAuth,
   signInWithEmailAndPassword,
@@ -15,13 +15,21 @@ import {
   getMultiFactorResolver,
   PhoneAuthProvider,
   PhoneMultiFactorGenerator,
-  deleteUser
+  deleteUser,
+  connectAuthEmulator,
 } from 'firebase/auth';
 import { firebaseConfig } from './firebaseConfig';
 import { initializeAppCheck, ReCaptchaEnterpriseProvider, type AppCheck } from 'firebase/app-check';
 
 // Firebase 초기화
-const app = initializeApp(firebaseConfig);
+const emulatorProjectId = process.env.NODE_ENV !== 'production'
+  ? process.env.REACT_APP_FIREBASE_EMULATOR_PROJECT_ID?.trim()
+  : undefined;
+const app = initializeApp(emulatorProjectId ? {
+  ...firebaseConfig,
+  projectId: emulatorProjectId,
+  authDomain: `${emulatorProjectId}.firebaseapp.com`,
+} : firebaseConfig);
 export const firebaseApp = app;
 let appCheck: AppCheck | null = null;
 const appCheckSiteKey = process.env.REACT_APP_FIREBASE_APP_CHECK_SITE_KEY?.trim();
@@ -42,6 +50,15 @@ if (typeof window !== 'undefined' && appCheckEnabled && appCheckSiteKey) {
 export const firebaseAppCheck = appCheck;
 const firestore = getFirestore(app);
 const auth = getAuth(app);
+const authEmulatorUrl = process.env.REACT_APP_FIREBASE_AUTH_EMULATOR_URL?.trim();
+const firestoreEmulatorHost = process.env.REACT_APP_FIRESTORE_EMULATOR_HOST?.trim();
+const firestoreEmulatorPort = Number(process.env.REACT_APP_FIRESTORE_EMULATOR_PORT || '');
+if (process.env.NODE_ENV !== 'production') {
+  if (authEmulatorUrl) connectAuthEmulator(auth, authEmulatorUrl, { disableWarnings: true });
+  if (firestoreEmulatorHost && Number.isFinite(firestoreEmulatorPort) && firestoreEmulatorPort > 0) {
+    connectFirestoreEmulator(firestore, firestoreEmulatorHost, firestoreEmulatorPort);
+  }
+}
 
 // Google 로그인 제공자
 const googleProvider = new GoogleAuthProvider();
@@ -57,7 +74,7 @@ export const registerWithEmail = async (email: string, password: string) => {
       user: userCredential.user
     };
   } catch (error: any) {
-    console.error('회원가입 실패:', error);
+    console.error('회원가입 실패:', error instanceof Error ? error.name : 'unknown');
     return {
       success: false,
       error: error.message
@@ -76,7 +93,7 @@ export const loginWithEmail = async (email: string, password: string) => {
       user: userCredential.user
     };
   } catch (error: any) {
-    console.error('로그인 실패:', error);
+    console.error('로그인 실패:', error instanceof Error ? error.name : 'unknown');
 
     // MFA 필요한 경우
     if (error.code === 'auth/multi-factor-auth-required') {
@@ -106,7 +123,7 @@ export const loginWithGoogle = async () => {
       user: result.user
     };
   } catch (error: any) {
-    console.error('Google 로그인 실패:', error);
+    console.error('Google 로그인 실패:', error instanceof Error ? error.name : 'unknown');
 
     // MFA 필요한 경우
     if (error.code === 'auth/multi-factor-auth-required') {
@@ -135,7 +152,7 @@ export const logout = async () => {
       success: true
     };
   } catch (error: any) {
-    console.error('로그아웃 실패:', error);
+    console.error('로그아웃 실패:', error instanceof Error ? error.name : 'unknown');
     return {
       success: false,
       error: error.message
@@ -161,7 +178,7 @@ export const deleteCurrentAccount = async (): Promise<{ success: boolean; requir
         await detachFcmToken(uid, token);
       }
     } catch (detachError) {
-      console.warn('계정 삭제 전 푸시 토큰 정리 실패 (무시 가능):', detachError);
+      console.warn('계정 삭제 전 푸시 토큰 정리 실패 (무시 가능):', detachError instanceof Error ? detachError.name : 'unknown');
     }
 
     await deleteUser(currentUser);
@@ -169,12 +186,12 @@ export const deleteCurrentAccount = async (): Promise<{ success: boolean; requir
     try {
       await deleteDoc(doc(firestore, 'users', uid));
     } catch (firestoreError) {
-      console.warn('Firestore 사용자 문서 삭제 중 오류:', firestoreError);
+      console.warn('Firestore 사용자 문서 삭제 중 오류:', firestoreError instanceof Error ? firestoreError.name : 'unknown');
     }
 
     return { success: true };
   } catch (error: any) {
-    console.error('계정 삭제 실패:', error);
+    console.error('계정 삭제 실패:', error instanceof Error ? error.name : 'unknown');
 
     if (error.code === 'auth/requires-recent-login') {
       return {
@@ -210,7 +227,7 @@ export const initRecaptcha = (containerId: string) => {
       try {
         recaptchaVerifier.clear();
       } catch (e) {
-        console.warn('reCAPTCHA clear 실패 (무시):', e);
+        console.warn('reCAPTCHA clear 실패 (무시):', e instanceof Error ? e.name : 'unknown');
       }
       recaptchaVerifier = null;
     }
@@ -234,14 +251,14 @@ export const initRecaptcha = (containerId: string) => {
         console.warn('⚠️ Firebase reCAPTCHA 만료됨');
       },
       'error-callback': (error: any) => {
-        console.error('❌ Firebase reCAPTCHA 오류:', error);
+        console.error('❌ Firebase reCAPTCHA 오류:', error instanceof Error ? error.name : 'unknown');
       }
     });
 
     console.log('🔄 Firebase reCAPTCHA 초기화 완료');
     return recaptchaVerifier;
   } catch (error) {
-    console.error('reCAPTCHA 초기화 실패:', error);
+    console.error('reCAPTCHA 초기화 실패:', error instanceof Error ? error.name : 'unknown');
     throw error;
   }
 };
@@ -276,14 +293,14 @@ export const sendPhoneVerificationCode = async (
       message: 'SMS 인증 코드가 전송되었습니다'
     };
   } catch (error: any) {
-    console.error('SMS 전송 실패:', error);
+    console.error('SMS 전송 실패:', error instanceof Error ? error.name : 'unknown');
 
     // reCAPTCHA 재설정
     if (activeVerifier) {
       try {
         activeVerifier.clear();
       } catch (clearError) {
-        console.warn('실패한 reCAPTCHA 정리 중 오류:', clearError);
+        console.warn('실패한 reCAPTCHA 정리 중 오류:', clearError instanceof Error ? clearError.name : 'unknown');
       } finally {
         if (recaptchaVerifier === activeVerifier) {
           recaptchaVerifier = null;
@@ -311,7 +328,7 @@ export const verifyPhoneCode = async (confirmationResult: ConfirmationResult, co
       message: '전화번호 인증이 완료되었습니다'
     };
   } catch (error: any) {
-    console.error('인증 코드 확인 실패:', error);
+    console.error('인증 코드 확인 실패:', error instanceof Error ? error.name : 'unknown');
     return {
       success: false,
       error: error.message,
@@ -331,10 +348,8 @@ export const linkPhoneNumber = async (confirmationResult: ConfirmationResult, co
     }
 
     // 현재 로그인된 사용자 정보 백업
-    const currentUserEmail = currentUser.email;
     const currentUserId = currentUser.uid;
 
-    console.log('📱 전화번호 인증 시작:', { currentUserId, currentUserEmail });
 
     const result = await confirmationResult.confirm(code);
 
@@ -346,7 +361,6 @@ export const linkPhoneNumber = async (confirmationResult: ConfirmationResult, co
       throw new Error('전화번호를 확인할 수 없습니다');
     }
 
-    console.log('✅ 전화번호 인증 성공:', phoneNumber);
 
     // 원래 사용자의 Firestore에 전화번호 저장
     const userRef = doc(firestore, 'users', currentUserId);
@@ -357,14 +371,13 @@ export const linkPhoneNumber = async (confirmationResult: ConfirmationResult, co
       updatedAt: Timestamp.now()
     }, { merge: true });
 
-    console.log('✅ Firestore 저장 완료:', currentUserId);
 
     return {
       success: true,
       message: '전화번호가 인증되었습니다'
     };
   } catch (error: any) {
-    console.error('❌ 전화번호 연결 실패:', error);
+    console.error('❌ 전화번호 연결 실패:', error instanceof Error ? error.name : 'unknown');
 
     // 에러 메시지 개선
     let message = '전화번호 인증에 실패했습니다';
@@ -394,7 +407,7 @@ export const clearRecaptcha = (verifier?: RecaptchaVerifier) => {
   try {
     verifierToClear.clear();
   } catch (clearError) {
-    console.warn('reCAPTCHA 정리 중 오류:', clearError);
+    console.warn('reCAPTCHA 정리 중 오류:', clearError instanceof Error ? clearError.name : 'unknown');
   } finally {
     if (recaptchaVerifier === verifierToClear) {
       recaptchaVerifier = null;
@@ -429,7 +442,7 @@ export const resolveMFAWithPhone = async (error: any) => {
       message: 'MFA 인증 코드가 전송되었습니다'
     };
   } catch (error: any) {
-    console.error('MFA 해결 실패:', error);
+    console.error('MFA 해결 실패:', error instanceof Error ? error.name : 'unknown');
     return {
       success: false,
       error: error.message,
@@ -454,7 +467,7 @@ export const completeMFASignIn = async (resolver: any, verificationId: string, v
       message: 'MFA 인증이 완료되었습니다'
     };
   } catch (error: any) {
-    console.error('MFA 인증 확인 실패:', error);
+    console.error('MFA 인증 확인 실패:', error instanceof Error ? error.name : 'unknown');
     return {
       success: false,
       error: error.message,

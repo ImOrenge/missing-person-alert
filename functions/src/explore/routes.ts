@@ -1,7 +1,9 @@
+import {activeLinkedCases} from "../liveSearchResults";
 import * as admin from "firebase-admin";
 import {Express, Request, Response} from "express";
 import {loadReportingFeatureFlags} from "../runtimeConfig";
 import {distanceBetween, geohashQueryBounds} from "geofire-common";
+import {projectPublicReportPerson} from "../reports/public-person";
 
 const numberQuery = (value: unknown): number | null => {
   const parsed = typeof value === "string" ? Number(value) : NaN;
@@ -32,15 +34,18 @@ export const registerPublicExploreRoutes = (app: Express, db: admin.firestore.Fi
       .limit(250)
       .get()));
     const documents = Array.from(new Map(snapshots.flatMap((snapshot) => snapshot.docs).map((document) => [document.id, document])).values());
+    const active = await activeLinkedCases(db, documents.map(doc => doc.get("caseId")));
     const items = documents.flatMap((document) => {
       const data = document.data();
+      if (data.caseId && !active.has(data.caseId)) return [];
       const location = data.publicLocation || {};
       const lat = Number(location.lat);
       const lng = Number(location.lng);
       const expiresAtMillis = typeof data.expiresAt?.toMillis === "function" ? data.expiresAt.toMillis() : NaN;
-      if ((Number.isFinite(expiresAtMillis) && expiresAtMillis <= Date.now()) || !["approved", "forwarded", "confirmed"].includes(data.status) || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < south! || lat > north! || lng < west! || lng > east!) return [];
+      if (data.visibility !== "public" || (Number.isFinite(expiresAtMillis) && expiresAtMillis <= Date.now()) || !["approved", "forwarded", "confirmed"].includes(data.status) || !Number.isFinite(lat) || !Number.isFinite(lng) || lat < south! || lat > north! || lng < west! || lng > east!) return [];
       return [{
         id: document.id, kind: "report", caseId: String(data.caseId || ""), reportType: String(data.reportType || "sighting"),
+        ...projectPublicReportPerson(document.id, data),
         occurredAt: String(data.occurredAt || ""), publicDescription: String(data.publicDescription || "").slice(0, 2000),
         publicLocationText: String(data.publicLocationText || "지역 비공개").slice(0, 200),
         publicLocation: {lat, lng}, publicRadiusM: Math.max(500, Number(data.publicRadiusM) || 500),
@@ -50,7 +55,7 @@ export const registerPublicExploreRoutes = (app: Express, db: admin.firestore.Fi
           : `/map?publicReportId=${encodeURIComponent(document.id)}`,
       }];
     }).sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).slice(0, limit);
-    res.set("Cache-Control", "public, max-age=0, s-maxage=30, must-revalidate");
+    res.set("Cache-Control", "private, no-store");
     return res.json({success: true, items, total: items.length, capped: snapshots.some((snapshot) => snapshot.size >= 250)});
   });
 };

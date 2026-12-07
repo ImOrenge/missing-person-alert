@@ -1,3 +1,4 @@
+import { caseThumbnail } from '../utils/casePhoto';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, Clock, MapPin, X, Eye, Search, RefreshCw } from 'lucide-react';
 import type { MissingPerson } from '../types';
@@ -195,7 +196,7 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
       }}
     >
       <div
-        className="relative flex max-h-[90vh] w-[min(1200px,90vw)] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl ring-1 ring-slate-900/10"
+        className="relative flex max-h-[90vh] w-[min(1200px,90vw)] flex-col overflow-hidden rounded-none bg-white  ring-1 ring-slate-900/10"
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="border-b border-slate-200 px-8 py-5">
@@ -207,13 +208,13 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
               </p>
             </div>
             <div className="flex items-center gap-3">
-              <span className="rounded-full bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
+              <span className="rounded-sm bg-red-50 px-3 py-1 text-sm font-semibold text-red-600">
                 총 {totalCount.toLocaleString()}명 · 표시 {visibleCount.toLocaleString()}명
               </span>
               <button
                 type="button"
                 onClick={onClose}
-                className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-700"
+                className="flex h-10 w-10 items-center justify-center rounded-sm bg-slate-100 text-slate-500 transition hover:bg-slate-200 hover:text-slate-700"
                 aria-label="격자 보기 닫기"
               >
                 <X className="h-5 w-5" />
@@ -222,7 +223,7 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
           </div>
 
           <div className="mt-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-            <div className="flex flex-1 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 shadow-sm focus-within:ring-2 focus-within:ring-red-200">
+            <div className="flex flex-1 items-center gap-2 rounded-sm border border-slate-200 bg-white px-4 py-2  focus-within:ring-2 focus-within:ring-red-200">
               <Search className="h-4 w-4 text-slate-400" aria-hidden />
               <input
                 type="search"
@@ -237,7 +238,7 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
               <select
                 value={sortMode}
                 onChange={(event) => setSortMode(event.target.value as typeof sortMode)}
-                className="rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 shadow-sm transition hover:border-red-200 focus:outline-none focus:ring-2 focus:ring-red-200"
+                className="rounded-sm border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600  transition hover:border-red-200 focus:outline-none focus:ring-2 focus:ring-red-200"
                 aria-label="정렬 방식 선택"
               >
                 <option value="recent">최신순</option>
@@ -251,7 +252,7 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
                   setStatusFilters([]);
                   setSortMode('recent');
                 }}
-                className="inline-flex items-center gap-1 rounded-full border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-500 transition hover:bg-slate-100"
+                className="inline-flex items-center gap-1 rounded-sm border border-slate-200 px-3 py-2 text-sm font-semibold text-slate-500 transition hover:bg-slate-100"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 초기화
@@ -271,7 +272,7 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
                       isActive ? prev.filter((item) => item !== option.id) : [...prev, option.id]
                     )
                   }
-                  className={`rounded-full px-3 py-1.5 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${
+                  className={`rounded-sm px-3 py-1.5 text-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-200 ${
                     isActive
                       ? 'bg-red-600 text-white shadow'
                       : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
@@ -285,7 +286,7 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
           </div>
 
           {hasActiveFilters && (
-            <p className="mt-2 text-xs text-slate-400">
+            <p className="mt-2 text-sm text-slate-400">
               필터가 적용되어 있습니다. 초기화를 눌러 전체 목록을 다시 확인하세요.
             </p>
           )}
@@ -293,7 +294,7 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
 
         <main className="flex-1 overflow-y-auto px-8 py-6">
           {filteredCards.length === 0 ? (
-            <div className="flex h-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-slate-200 bg-slate-50 py-16 text-center text-sm text-slate-500">
+            <div className="flex h-full flex-col items-center justify-center gap-3 rounded-none border border-dashed border-slate-200 bg-slate-50 py-16 text-center text-sm text-slate-500">
               <Eye className="h-10 w-10 text-slate-300" />
               <p>
                 {totalCount === 0
@@ -326,10 +327,10 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
                       ref={impressionRef}
                       type="button"
                       onClick={() => handleCardClick(person.id)}
-                      className={`group flex h-full flex-col rounded-2xl border px-4 py-5 text-left shadow-sm transition ${
+                      className={`group flex h-full flex-col rounded-none border px-4 py-5 text-left  transition ${
                         isSelected
                           ? 'border-red-300 bg-red-50/60 shadow'
-                          : 'border-slate-200 bg-white hover:-translate-y-1 hover:border-red-200 hover:shadow-md'
+                          : 'border-slate-200 bg-white hover:-translate-y-1 hover:border-red-200 '
                       }`}
                       aria-pressed={isSelected}
                     >
@@ -341,31 +342,31 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
                           {getGenderLabel(person.gender)}
                         </p>
                       </div>
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}>
+                      <span className={`rounded-sm px-3 py-1 text-sm font-semibold ${status.className}`}>
                         {status.label}
                       </span>
                     </div>
 
                     {primaryPhoto ? (
-                      <div className="mt-4 overflow-hidden rounded-xl">
+                      <div className="mt-4 overflow-hidden rounded-none">
                         <div className="aspect-square w-full">
                           <img
-                            src={primaryPhoto}
+                            {...caseThumbnail(primaryPhoto, '280px')}
                             alt={`${person.name} 사진`}
-                            className="h-full w-full object-cover transition duration-300 group-hover:scale-[1.02]"
+                            className="h-full w-full object-contain transition duration-300 group-hover:scale-[1.02]"
                             loading="lazy"
                           />
                         </div>
                       </div>
                     ) : (
-                      <div className="mt-4 flex aspect-square items-center justify-center rounded-xl bg-slate-100 text-sm text-slate-400">
+                      <div className="mt-4 flex aspect-square items-center justify-center rounded-none bg-slate-100 text-sm text-slate-400">
                         사진 정보 없음
                       </div>
                     )}
 
                     <div className="mt-4 space-y-2 text-sm text-slate-600">
                       <div className="flex items-center gap-2">
-                        <MapPin className="h-4 w-4 text-red-500" />
+                        <MapPin className="h-4 w-4 text-red-700" />
                         <span className="truncate" title={locationLabel}>
                           {locationLabel}
                         </span>
@@ -374,7 +375,7 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
                         <Calendar className="h-4 w-4 text-slate-400" />
                         <span>{formatDateLabel(person.missingDate)}</span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-slate-500">
+                      <div className="flex items-center gap-2 text-sm text-slate-500">
                         <Clock className="h-3.5 w-3.5" />
                         <span>마지막 업데이트 {formatRelativeLabel(relativeValue)}</span>
                       </div>
@@ -387,7 +388,7 @@ export const DesktopGridView: React.FC<DesktopGridViewProps> = ({ persons, isOpe
           )}
         </main>
 
-        <footer className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-8 py-4 text-xs text-slate-500">
+        <footer className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-8 py-4 text-sm text-slate-500">
           <span>카드를 클릭하면 해당 실종자를 지도에서 강조 표시합니다.</span>
           <span className="hidden xl:inline">
             필터는 기존 사이드바와 동일하게 적용되어 표시됩니다.

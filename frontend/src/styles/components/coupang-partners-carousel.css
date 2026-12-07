@@ -1,0 +1,83 @@
+.c-coupang-carousel {
+  --coupang-ad-native-height: 140px;
+  --coupang-ad-native-width: 680px;
+  --coupang-ad-rendered-height: 140px;
+  --coupang-ad-scale: 1;
+  box-sizing: border-box;
+  width: min(100%, 736px);
+  margin: 0.5rem auto;
+  padding: 0.625rem 0.75rem 0.5rem;
+  overflow: hidden;
+  border: 1px solid #e2e8f0;
+  border-radius: var(--portal-radius-card);
+  background: #ffffff;
+  box-shadow: none;
+}
+
+.c-coupang-carousel[data-ad-state='failed'] {
+  display: none;
+}
+
+.c-coupang-carousel__heading {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 auto 0.625rem;
+  color: #475569;
+  font-size: .875rem;
+  font-weight: 700;
+}
+
+.c-coupang-carousel__label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.25rem;
+  padding: 0 0.5rem;
+  border-radius: var(--portal-radius-control);
+  background: #f1f5f9;
+  color: #334155;
+  font-size: .875rem;
+  letter-spacing: normal;
+}
+
+.c-coupang-carousel__viewport {
+  position: relative;
+  width: 100%;
+  height: var(--coupang-ad-rendered-height);
+  overflow: hidden;
+}
+
+.c-coupang-carousel__stage {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--coupang-ad-native-width);
+  height: var(--coupang-ad-native-height);
+  transform: translateX(-50%) scale(var(--coupang-ad-scale));
+  transform-origin: top center;
+}
+
+.c-coupang-carousel[data-ad-state='loading'] .c-coupang-carousel__stage {
+  border-radius: var(--portal-radius-control);
+  background: #f8fafc;
+}
+
+.c-coupang-carousel__disclosure {
+  margin: 0.5rem 0 0;
+  color: #64748b;
+  font-size: .875rem;
+  line-height: 1.45;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .c-coupang-carousel {
+    margin-block: 0.5rem;
+    padding: 0.5rem;
+    border-radius: var(--portal-radius-control);
+  }
+
+  .c-coupang-carousel__heading {
+    margin-bottom: 0.5rem;
+  }
+}

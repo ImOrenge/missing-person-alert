@@ -2,6 +2,7 @@ export type ReportType = "sighting" | "lead" | "new_case_lead";
 export type ReportStatus = "submitted" | "triage" | "needs_information" | "approved" | "forwarded" | "confirmed" | "rejected" | "duplicate" | "withdrawn" | "archived";
 
 export interface CreateReportInput {
+  person?: import("./person-info").ReportPersonInfo;
   clientRequestId: string;
   caseId?: string;
   reportType: ReportType;
@@ -25,5 +26,6 @@ export interface OwnReportListItemDto {
   createdAt: string;
   updatedAt: string;
   needsInformation: boolean;
+  canSupplement: boolean;
   informationRequestMessage?: string;
 }

@@ -1,0 +1,3 @@
+/* Existing surface styles, with public portal tokens. */
+.c-connection-surface-55d4c108 { width: 10px; height: 10px; border-radius: 50%; background-color: white; }
+.c-connection-surface-72f25d41 { position: fixed; top: 20px; right: 20px; z-index: 1000; padding: 10px 20px; border-radius: var(--portal-radius-card); color: white; font-weight: bold; box-shadow: none; display: flex; align-items: center; gap: 10px; }

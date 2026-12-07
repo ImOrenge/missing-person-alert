@@ -1,8 +1,10 @@
-export type CommentType = 'sighting' | 'question' | 'support';
+export type CommentType = 'sighting' | 'question' | 'support' | 'free' | 'info';
 
 export interface MissingPersonComment {
   commentId: string;
   missingPersonId: string;
+  standalone?: boolean;
+  title?: string;
   userId: string;
   nickname: string;
   isAnonymous: boolean;

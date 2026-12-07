@@ -2,6 +2,7 @@ import * as admin from "firebase-admin";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import * as crypto from "crypto";
 import {Express, NextFunction, Request, Response} from "express";
+import {BANNER_END_ROLES, BANNER_OPERATOR_ROLES, canApproveBanner, hasAnyBannerRole} from "./policy";
 
 type AuthedRequest = Request & {user?: admin.auth.DecodedIdToken};
 type Middleware = (req: any, res: Response, next: NextFunction) => unknown;
@@ -9,8 +10,8 @@ interface Dependencies { db: admin.firestore.Firestore; authenticate: Middleware
 type BannerState = "draft" | "pending_approval" | "scheduled" | "published" | "ended" | "archived";
 const SEVERITY_ORDER = {critical: 0, high: 1, normal: 2} as const;
 
-const hasRole = (user: admin.auth.DecodedIdToken | undefined, roles: string[]) => !!user && roles.some((role) => (user as Record<string, unknown>)[role] === true);
-const requireRoles = (roles: string[]): Middleware => (req: AuthedRequest, res, next) => hasRole(req.user, roles) ? next() : res.status(403).json({success: false, error: "ADMIN_ROLE_REQUIRED"});
+const requireRoles = (roles: readonly string[]): Middleware => (req: AuthedRequest, res, next) => hasAnyBannerRole(req.user, roles) ? next() : res.status(403).json({success: false, error: "ADMIN_ROLE_REQUIRED"});
+const requireBannerApproval: Middleware = (req: AuthedRequest, res, next) => canApproveBanner(req.user) ? next() : res.status(403).json({success: false, error: "ADMIN_ROLE_REQUIRED"});
 const clean = (value: unknown, max: number) => typeof value === "string" ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max) : "";
 const actorHash = (uid: string) => crypto.createHash("sha256").update(uid).digest("hex").slice(0, 24);
 const toDate = (value: unknown): Date | null => { const parsed = typeof value === "string" ? new Date(value) : null; return parsed && Number.isFinite(parsed.getTime()) ? parsed : null; };
@@ -36,12 +37,12 @@ export const registerBannerRoutes = (app: Express, {db, authenticate}: Dependenc
     return res.json({success: true, banners});
   });
 
-  app.get("/api/v2/admin/banners", authenticate, requireRoles(["reportModerator", "seniorModerator", "systemAdmin"]), async (_req, res) => {
+  app.get("/api/v2/admin/banners", authenticate, requireRoles(BANNER_OPERATOR_ROLES), async (_req, res) => {
     const snapshot = await db.collection("siteBanners").orderBy("updatedAt", "desc").limit(100).get();
     return res.json({success: true, banners: snapshot.docs.map((document) => ({id: document.id, ...document.data(), startsAt: document.data().startsAt?.toDate?.().toISOString(), endsAt: document.data().endsAt?.toDate?.().toISOString(), createdAt: document.data().createdAt?.toDate?.().toISOString(), updatedAt: document.data().updatedAt?.toDate?.().toISOString()}))});
   });
 
-  app.post("/api/v2/admin/banners", authenticate, requireRoles(["reportModerator", "seniorModerator", "systemAdmin"]), async (req: AuthedRequest, res) => {
+  app.post("/api/v2/admin/banners", authenticate, requireRoles(BANNER_OPERATOR_ROLES), async (req: AuthedRequest, res) => {
     const kind = req.body?.kind === "emergency" ? "emergency" : "info";
     const severity = ["critical", "high", "normal"].includes(req.body?.severity) ? req.body.severity : "normal";
     const title = clean(req.body?.title, 100);
@@ -60,7 +61,7 @@ export const registerBannerRoutes = (app: Express, {db, authenticate}: Dependenc
     return res.status(201).json({success: true, bannerId: ref.id});
   });
 
-  app.post("/api/v2/admin/banners/:bannerId/submit", authenticate, requireRoles(["reportModerator", "seniorModerator", "systemAdmin"]), async (req: AuthedRequest, res) => {
+  app.post("/api/v2/admin/banners/:bannerId/submit", authenticate, requireRoles(BANNER_OPERATOR_ROLES), async (req: AuthedRequest, res) => {
     const ref = db.collection("siteBanners").doc(req.params.bannerId);
     try {
       await db.runTransaction(async (transaction) => {
@@ -75,7 +76,7 @@ export const registerBannerRoutes = (app: Express, {db, authenticate}: Dependenc
     } catch (error: any) { return res.status(error?.message === "BANNER_NOT_FOUND" ? 404 : 409).json({success: false, error: error?.message}); }
   });
 
-  app.post("/api/v2/admin/banners/:bannerId/approve", authenticate, requireRoles(["seniorModerator", "systemAdmin"]), async (req: AuthedRequest, res) => {
+  app.post("/api/v2/admin/banners/:bannerId/approve", authenticate, requireBannerApproval, async (req: AuthedRequest, res) => {
     const ref = db.collection("siteBanners").doc(req.params.bannerId);
     try {
       await db.runTransaction(async (transaction) => {
@@ -83,17 +84,16 @@ export const registerBannerRoutes = (app: Express, {db, authenticate}: Dependenc
         const data = snapshot.data();
         if (!snapshot.exists) throw new Error("BANNER_NOT_FOUND");
         if (data?.state !== "pending_approval") throw new Error("INVALID_BANNER_TRANSITION");
-        if (data?.createdBy === req.user!.uid) throw new Error("SEPARATION_OF_DUTIES_REQUIRED");
         const now = Timestamp.now();
         const nextState: BannerState = data?.startsAt?.toMillis?.() > now.toMillis() ? "scheduled" : "published";
         transaction.update(ref, {state: nextState, approvedBy: req.user!.uid, approvedAt: now, revision: Number(data?.revision || 0) + 1, updatedAt: now});
         transaction.create(ref.collection("audit").doc(), {action: "approved", actorUidHash: actorHash(req.user!.uid), createdAt: now});
       });
       return res.json({success: true});
-    } catch (error: any) { return res.status(error?.message === "BANNER_NOT_FOUND" ? 404 : error?.message === "SEPARATION_OF_DUTIES_REQUIRED" ? 403 : 409).json({success: false, error: error?.message}); }
+    } catch (error: any) { return res.status(error?.message === "BANNER_NOT_FOUND" ? 404 : 409).json({success: false, error: error?.message}); }
   });
 
-  app.post("/api/v2/admin/banners/:bannerId/end", authenticate, requireRoles(["seniorModerator", "systemAdmin"]), async (req: AuthedRequest, res) => {
+  app.post("/api/v2/admin/banners/:bannerId/end", authenticate, requireRoles(BANNER_END_ROLES), async (req: AuthedRequest, res) => {
     const ref = db.collection("siteBanners").doc(req.params.bannerId);
     const snapshot = await ref.get();
     if (!snapshot.exists) return res.status(404).json({success: false, error: "BANNER_NOT_FOUND"});

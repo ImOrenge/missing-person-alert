@@ -131,7 +131,7 @@ export const evaluateSeoKpis = ({ dateRows, queryRows, pageRows, operationalEvid
   const homeImpressions = normalizedPages.filter((row) => pathFromPage(row.page) === '/').reduce((sum, row) => sum + row.impressions, 0);
   const expansionImpressions = normalizedPages.filter((row) => {
     const pagePath = pathFromPage(row.page);
-    return pagePath.startsWith('/missing/type/') || pagePath === '/missing/recent' || pagePath === '/missing/statistics' || pagePath.startsWith('/guide/');
+    return pagePath.startsWith('/missing/type/') || ['/missing/recent', '/missing/statistics', '/missing/long-term', '/missing/elderly'].includes(pagePath) || pagePath.startsWith('/guide/');
   }).reduce((sum, row) => sum + row.impressions, 0);
   const exposedRegions = REGION_SLUGS.filter((slug) => normalizedPages.some((row) => pathFromPage(row.page) === `/missing/region/${slug}` && row.impressions > 0));
   const duplicatePages = normalizedPages.filter((row) => {

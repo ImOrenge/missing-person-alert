@@ -1,0 +1,23 @@
+/* Existing surface styles, with public portal tokens. */
+.c-app-surface-05854e51 { font-size: 14px; }
+.c-app-surface-21a1be8a { font-weight: 600; }
+.c-app-surface-45f67cc9 { font-size: 14px; color: #4b5563; }
+.c-app-surface-4bf9a962 { font-size: 14px; color: #1f2937; }
+.c-app-surface-53eecc73 { padding: 6px 12px; font-size: 14px; border-radius: var(--portal-radius-card); border: 1px solid #d1d5db; background-color: #fff; color: #4b5563; cursor: pointer; }
+.c-app-surface-71b76f5d { display: flex; justify-content: flex-end; gap: 8px; }
+.c-app-surface-8ada2de8 { font-size: 14px; color: #b91c1c; }
+.c-app-surface-90543b1c { display: flex; flex-direction: column; gap: 10px; }
+.c-app-surface-947e6105 { font-size: 14px; color: #6b7280; margin-top: 4px; }
+.c-app-surface-a47a96e7 { color: #6b7280; text-align: right; }
+.c-app-surface-a4aea48c { display: flex; flex-direction: column; gap: 12px; }
+.c-app-surface-b7fb32e1 { display: flex; gap: 8px; margin-top: 4px; }
+.c-app-surface-c4fabd34 { flex: 1; padding: 8px 12px; border-radius: var(--portal-radius-card); border: none; background-color: #ef4444; color: #fff; font-weight: 600; cursor: pointer; }
+.c-app-surface-c54e4c67 { font-size: 14px; color: #dc2626; text-decoration: underline; }
+.c-app-surface-caccdd23 { padding: 6px 14px; font-size: 14px; border-radius: var(--portal-radius-card); border: none; background-color: #dc2626; color: #fff; cursor: pointer; font-weight: 600; }
+.c-app-surface-cc4c12ba { font-size: 14px; margin-top: 4px; }
+.c-app-surface-d08feb79 { display: flex; flex-direction: column; gap: 6px; }
+.c-app-surface-d1396f2d { font-weight: 700; color: #b91c1c; font-size: 14px; }
+.c-app-surface-d2a150dd { font-size: 14px; color: #1f2937; display: flex; justify-content: space-between; gap: 16px; }
+.c-app-surface-d62b6498 { padding: 8px 12px; border-radius: var(--portal-radius-card); border: 1px solid #e5e7eb; background-color: #fff; color: #374151; font-weight: 500; cursor: pointer; }
+
+.Toastify__toast button { border-radius: var(--portal-radius-control); }

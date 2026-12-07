@@ -1,6 +1,4 @@
 import { useEffect, useCallback, useState } from 'react';
-import { getAuth } from 'firebase/auth';
-import { getGuestId } from '../utils/guestId';
 import { useEmergencyStore } from '../stores/emergencyStore';
 
 interface ViewCountResult {
@@ -39,42 +37,27 @@ export const useViewCount = (
    */
   const incrementView = useCallback(async () => {
     if (!personId || hasTracked) {
-      console.log('[useViewCount] 조회수 증가 스킵:', { personId, hasTracked });
       return;
     }
 
     try {
-      const guestId = getGuestId();
-      const auth = getAuth();
-      const currentUser = auth.currentUser;
-
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json'
-      };
-
-      if (guestId) {
-        headers['x-guest-id'] = guestId;
-      }
-
-      console.log('[useViewCount] 조회수 증가 요청:', { personId, guestId, userId: currentUser?.uid });
-
-      const response = await fetch(`${API_BASE_URL}/api/views/${personId}/increment`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          guestId,
-          userId: currentUser?.uid
-        })
+      const key = 'case-view:' + personId;
+      try {
+        const previous = Number(sessionStorage.getItem(key));
+        if (previous && Date.now() - previous < 3600000) {
+          setHasTracked(true);
+          return;
+        }
+      } catch { /* Count once per mounted view if storage is unavailable. */ }
+      const response = await fetch(`${API_BASE_URL}/api/views/${encodeURIComponent(personId)}/increment`, {
+        method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store'
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[useViewCount] 조회수 증가 실패:', response.status, errorText);
         throw new Error('조회수 증가 실패');
       }
 
       const data = await response.json();
-      console.log('[useViewCount] 조회수 증가 성공:', data);
 
       if (typeof data.viewCount === 'number') {
         setViewCount(data.viewCount);
@@ -85,10 +68,10 @@ export const useViewCount = (
       }
 
       if (data.success) {
+        try { sessionStorage.setItem(key, String(Date.now())); } catch { /* optional dedup */ }
         setHasTracked(true);
       }
     } catch (err) {
-      console.error('[useViewCount] 조회수 증가 오류:', err);
       setError(err instanceof Error ? err.message : '조회수 증가에 실패했습니다.');
     }
   }, [personId, hasTracked, API_BASE_URL, updatePersonViewCount]);
@@ -105,23 +88,19 @@ export const useViewCount = (
       setLoading(true);
       setError(null);
 
-      console.log('[useViewCount] 조회수 조회 요청:', personId);
 
       const response = await fetch(`${API_BASE_URL}/api/views/${personId}`, {
-        method: 'GET',
+        method: 'GET', credentials: 'omit', referrerPolicy: 'no-referrer', cache: 'no-store',
         headers: {
           'Content-Type': 'application/json'
         }
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
-        console.error('[useViewCount] 조회수 조회 실패:', response.status, errorText);
         throw new Error('조회수 조회 실패');
       }
 
       const data = await response.json();
-      console.log('[useViewCount] 조회수 조회 성공:', data);
       const nextViewCount = typeof data.viewCount === 'number' ? data.viewCount : 0;
       setViewCount(nextViewCount);
       setViewStats(data.viewStats);
@@ -129,7 +108,6 @@ export const useViewCount = (
         updatePersonViewCount(personId, nextViewCount, data.viewStats);
       }
     } catch (err) {
-      console.error('[useViewCount] 조회수 조회 오류:', err);
       setError(err instanceof Error ? err.message : '조회수 조회에 실패했습니다.');
     } finally {
       setLoading(false);

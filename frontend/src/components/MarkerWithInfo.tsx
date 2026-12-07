@@ -1,3 +1,6 @@
+import { caseThumbnail } from '../utils/casePhoto';
+import { trackConversion } from '../services/conversions';
+import '../styles/components/marker-details.css';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdvancedMarker,
@@ -5,6 +8,7 @@ import {
   InfoWindow,
   useAdvancedMarkerRef
 } from '@vis.gl/react-google-maps';
+import { createPortal } from 'react-dom';
 import { ChevronLeft, ChevronRight, Eye } from 'lucide-react';
 import { MissingPerson } from '../types';
 import ShareModal from './ShareModal';
@@ -37,6 +41,13 @@ interface Props {
   onOpenCommunity?: (personId: string) => void;
   onOpenCaseNews?: (personId: string) => void;
   sourceTraceEnabled?: boolean;
+  // Undefined uses the map popup. Null means the mobile sheet is collapsed.
+  detailTarget?: HTMLDivElement | null;
+}
+
+function DetailSurface({ target, children, ...options }: React.ComponentProps<typeof InfoWindow> & { target?: HTMLDivElement | null }) {
+  if (target === undefined) return <InfoWindow {...options}>{children}</InfoWindow>;
+  return target ? createPortal(children, target) : null;
 }
 
 // 유형별 색상
@@ -79,7 +90,7 @@ function getTypeLabel(type: string): string {
   }
 }
 
-const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, onClick, onClose, onOpenCommunity, onOpenCaseNews, sourceTraceEnabled = false }: Props) => {
+const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, onClick, onClose, onOpenCommunity, onOpenCaseNews, sourceTraceEnabled = false, detailTarget }: Props) => {
   const [markerRef, marker] = useAdvancedMarkerRef();
   const [isShareModalOpen, setIsShareModalOpen] = useState(false);
   const [viewport, setViewport] = useState(() => getInitialViewport());
@@ -88,11 +99,11 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
   const [hiddenPhotoIndexes, setHiddenPhotoIndexes] = useState<number[]>([]);
   const detailVisibleRef = useRef(false);
 
-  // 조회수 추적 (InfoWindow가 열렸을 때만)
-  const { viewCount } = useViewCount(isSelected ? person.id : null, true);
+  const showDetail = isSelected && detailTarget !== null;
+  const { viewCount } = useViewCount(showDetail ? person.id : null, true);
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (!showDetail || typeof window === 'undefined') {
       return;
     }
 
@@ -113,7 +124,7 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
       window.removeEventListener('resize', applyMeasurements);
       window.removeEventListener('orientationchange', applyMeasurements);
     };
-  }, []);
+  }, [showDetail]);
 
   const scale = isHighlighted || isSelected ? 1.5 : 1.2;
   const borderColor = isHighlighted ? '#FFD700' : '#000';
@@ -159,15 +170,16 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
   }), [person.location.address, person.source, person.type]);
 
   useEffect(() => {
-    const detailIsRendered = isSelected && person.status === 'active';
+    const detailIsRendered = showDetail && person.status === 'active';
     if (detailIsRendered && !detailVisibleRef.current) {
       logPublicImpactEvent(PUBLIC_IMPACT_EVENT_NAMES.CASE_VIEW, impactContext);
     }
     detailVisibleRef.current = detailIsRendered;
-  }, [impactContext, isSelected, person.status]);
+  }, [impactContext, showDetail, person.status]);
 
   const handleOfficialReportClick = () => {
     logPublicImpactEvent(PUBLIC_IMPACT_EVENT_NAMES.REPORT_CTA_CLICK, impactContext);
+    trackConversion('official_report_click');
     window.open('tel:112');
   };
 
@@ -199,16 +211,10 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
         onClick={onClick}
         title={person.name}
         zIndex={isHighlighted || isSelected ? 1000 : 1}
-        style={{
-          transition: 'transform 0.3s ease-in-out',
-          transform: isHighlighted || isSelected ? 'scale(1.1)' : 'scale(1)'
-        }}
+        className="c-case-surface-24d9bd71" style={{transform: isHighlighted || isSelected ? 'scale(1.1)' : 'scale(1)'}}
       >
         <div
-          style={{
-            transition: 'all 0.3s ease-in-out',
-            filter: isHighlighted ? 'drop-shadow(0 0 8px rgba(255, 215, 0, 0.8))' : 'none'
-          }}
+          className="c-case-surface-65892855" style={{filter: isHighlighted ? 'drop-shadow(0 0 8px rgba(255, 215, 0, 0.8))' : 'none'}}
         >
           <Pin
             background={getColorByType(person.type)}
@@ -219,8 +225,9 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
         </div>
       </AdvancedMarker>
 
-      {isSelected && marker && (
-        <InfoWindow
+      {showDetail && (marker || detailTarget) && (
+        <DetailSurface
+          target={detailTarget}
           anchor={marker}
           onCloseClick={() => {
             onClose();
@@ -228,39 +235,18 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
           maxWidth={infoWindowMaxWidth}
         >
           <div
-            className="info-window-content"
-            style={{
-              width: '100%',
-              maxWidth: isMobile ? `${infoWindowMaxWidth - 8}px` : '360px',
-              minWidth: isMobile ? 'auto' : '260px',
-              padding: isMobile ? '12px' : '12px',
-              fontSize: isMobile ? '12px' : '14px',
-              boxSizing: 'border-box',
-              maxHeight: mobileContentHeight ? `${mobileContentHeight}px` : undefined,
-              height: mobileContentHeight ? `${mobileContentHeight}px` : undefined,
-              overflowY: mobileContentHeight ? 'auto' : 'visible'
-            }}
+            className="c-case-detail info-window-content c-case-surface-4c8551b4"
+            style={detailTarget ? undefined : {maxWidth: isMobile ? `${infoWindowMaxWidth - 8}px` : '360px', minWidth: isMobile ? 'auto' : '260px', padding: isMobile ? '12px' : '12px', maxHeight: mobileContentHeight ? `${mobileContentHeight}px` : undefined, height: mobileContentHeight ? `${mobileContentHeight}px` : undefined, overflowY: mobileContentHeight ? 'auto' : 'visible'}}
           >
             {currentPhoto ? (
               <div
-                style={{
-                  position: 'relative',
-                  width: '100%',
-                  marginBottom: isMobile ? '8px' : '10px',
-                  borderRadius: isMobile ? '6px' : '8px',
-                  overflow: 'hidden'
-                }}
+                className="c-case-surface-c65a696b" style={{marginBottom: isMobile ? '8px' : '10px', }}
               >
                 <img
-                  src={currentPhoto.url}
+                  {...caseThumbnail(currentPhoto.url, isMobile ? '140px' : '220px')}
                   alt={`${person.name} 사진 ${activePhotoIndex + 1}`}
                   loading="lazy"
-                  style={{
-                    width: '100%',
-                    maxHeight: isMobile ? '140px' : '220px',
-                    objectFit: 'cover',
-                    display: 'block'
-                  }}
+                  className="c-case-surface-2217febd" style={{maxHeight: isMobile ? '140px' : '220px'}}
                   onError={() => handlePhotoError(currentPhoto.index)}
                 />
 
@@ -269,22 +255,7 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
                     <button
                       type="button"
                       onClick={handlePrevPhoto}
-                      style={{
-                        position: 'absolute',
-                        top: '50%',
-                        left: '8px',
-                        transform: 'translateY(-50%)',
-                        backgroundColor: 'rgba(0, 0, 0, 0.45)',
-                        color: 'white',
-                        border: 'none',
-                        width: isMobile ? '26px' : '32px',
-                        height: isMobile ? '26px' : '32px',
-                        borderRadius: '9999px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
+                      className="c-case-surface-31d8e9b4" style={{width: isMobile ? '26px' : '32px', height: isMobile ? '26px' : '32px'}}
                       aria-label="이전 사진"
                     >
                       <ChevronLeft size={isMobile ? 16 : 20} />
@@ -292,22 +263,7 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
                     <button
                       type="button"
                       onClick={handleNextPhoto}
-                      style={{
-                        position: 'absolute',
-                        top: '50%',
-                        right: '8px',
-                        transform: 'translateY(-50%)',
-                        backgroundColor: 'rgba(0, 0, 0, 0.45)',
-                        color: 'white',
-                        border: 'none',
-                        width: isMobile ? '26px' : '32px',
-                        height: isMobile ? '26px' : '32px',
-                        borderRadius: '9999px',
-                        cursor: 'pointer',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                      }}
+                      className="c-case-surface-ead5d8ff" style={{width: isMobile ? '26px' : '32px', height: isMobile ? '26px' : '32px'}}
                       aria-label="다음 사진"
                     >
                       <ChevronRight size={isMobile ? 16 : 20} />
@@ -316,61 +272,27 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
                 )}
 
                 <div
-                  style={{
-                    position: 'absolute',
-                    bottom: '6px',
-                    right: '8px',
-                    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-                    color: 'white',
-                    padding: '2px 8px',
-                    borderRadius: '12px',
-                    fontSize: isMobile ? '10px' : '12px'
-                  }}
+                  className="c-case-surface-54d2aec6" style={{}}
                 >
                   {activePhotoIndex + 1} / {photoEntries.length}
                 </div>
               </div>
             ) : (
               <div
-                style={{
-                  width: '100%',
-                  maxHeight: isMobile ? '140px' : '220px',
-                  borderRadius: isMobile ? '6px' : '8px',
-                  marginBottom: isMobile ? '8px' : '10px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  backgroundColor: '#f4f6f8',
-                  color: '#7f8c8d',
-                  fontSize: isMobile ? '11px' : '13px'
-                }}
+                className="c-case-surface-f587de54" style={{maxHeight: isMobile ? '140px' : '220px',  marginBottom: isMobile ? '8px' : '10px', }}
               >
                 등록된 사진이 없습니다
               </div>
             )}
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
+            <div className="c-case-surface-0cd2d710" >
               <h3
-                style={{
-                  margin: 0,
-                  fontSize: isMobile ? '15px' : '18px',
-                  fontWeight: 'bold',
-                  lineHeight: '1.3'
-                }}
+                className="c-case-surface-d9eded4a" style={{fontSize: isMobile ? '15px' : '18px'}}
               >
                 {person.name}
               </h3>
               <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '2px 8px',
-                  backgroundColor: '#e3f2fd',
-                  borderRadius: '12px',
-                  fontSize: isMobile ? '10px' : '11px',
-                  color: '#1976d2'
-                }}
+                className="c-case-surface-149e07ea" style={{}}
                 title={`조회수: ${(viewCount || person.viewCount || 0).toLocaleString()}회`}
               >
                 <Eye size={isMobile ? 12 : 14} />
@@ -378,54 +300,30 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
               </div>
             </div>
 
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-              <div
-                style={{
-                  flex: 1,
-                  padding: isMobile ? '8px' : '10px',
-                  borderRadius: '8px',
-                  backgroundColor: '#3498db',
-                  color: 'white',
-                  fontSize: isMobile ? '12px' : '14px',
-                  fontWeight: 'bold',
-                  textAlign: 'center'
-                }}
+            <div className="c-case-surface-29087785" >
+              <a
+                href={`/missing/${encodeURIComponent(person.id)}`}
+                className="c-case-surface-275fca35" style={{padding: isMobile ? '8px' : '10px', }}
               >
                 상세 정보
-              </div>
-              <button
-                onClick={() => onOpenCommunity?.(person.id)}
-                style={{
-                  flex: 1,
-                  padding: isMobile ? '8px' : '10px',
-                  borderRadius: '8px',
-                  border: 'none',
-                  backgroundColor: '#e74c3c',
-                  color: 'white',
-                  fontSize: isMobile ? '12px' : '14px',
-                  fontWeight: 'bold',
-                  cursor: 'pointer'
+              </a>
+              <a
+                href={`/community?personId=${encodeURIComponent(person.id)}`}
+                onClick={(event) => {
+                  if (!onOpenCommunity) return;
+                  event.preventDefault();
+                  onOpenCommunity(person.id);
                 }}
+                className="c-case-surface-145f3e8e" style={{padding: isMobile ? '8px' : '10px', }}
               >
                 소통 피드 열기
-              </button>
+              </a>
             </div>
 
             {onOpenCaseNews && <button
               type="button"
               onClick={() => onOpenCaseNews(person.id)}
-              style={{
-                width: '100%',
-                marginBottom: '12px',
-                padding: isMobile ? '8px' : '10px',
-                borderRadius: '8px',
-                border: '1px solid #03c75a',
-                backgroundColor: '#effcf4',
-                color: '#008f3e',
-                fontSize: isMobile ? '12px' : '14px',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
+              className="c-case-surface-3f5ffe6f" style={{padding: isMobile ? '8px' : '10px', }}
             >
               NAVER 뉴스 검색
             </button>}
@@ -433,7 +331,6 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
             <>
                 <div
                   style={{
-                    fontSize: isMobile ? '11px' : '14px',
                     lineHeight: isMobile ? '1.4' : '1.6'
                   }}
                 >
@@ -454,18 +351,12 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
                     </p>
                   )}
                   <p
-                    style={{
-                      margin: isMobile ? '3px 0' : '5px 0',
-                      wordBreak: 'break-word'
-                    }}
+                    className="c-case-surface-20f839fc" style={{margin: isMobile ? '3px 0' : '5px 0'}}
                   >
                     <strong>실종 장소:</strong> {person.location.address}
                   </p>
                   <p
-                    style={{
-                      margin: isMobile ? '3px 0' : '5px 0',
-                      wordBreak: 'break-word'
-                    }}
+                    className="c-case-surface-20f839fc" style={{margin: isMobile ? '3px 0' : '5px 0'}}
                   >
                     <strong>실종 일시:</strong>{' '}
                     {(() => {
@@ -485,10 +376,7 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
                   </p>
                   {person.clothes && (
                     <p
-                      style={{
-                        margin: isMobile ? '3px 0' : '5px 0',
-                        wordBreak: 'break-word'
-                      }}
+                      className="c-case-surface-20f839fc" style={{margin: isMobile ? '3px 0' : '5px 0'}}
                     >
                       <strong>옷차림:</strong> {person.clothes}
                     </p>
@@ -505,10 +393,7 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
                   )}
                   {person.description && (
                     <p
-                      style={{
-                        margin: isMobile ? '3px 0' : '5px 0',
-                        wordBreak: 'break-word'
-                      }}
+                      className="c-case-surface-20f839fc" style={{margin: isMobile ? '3px 0' : '5px 0'}}
                     >
                       <strong>특징:</strong> {person.description}
                     </p>
@@ -522,49 +407,24 @@ const MarkerWithInfo = React.memo(({ person, isSelected, isHighlighted = false, 
                 )}
 
                 <div
-                  style={{
-                    marginTop: isMobile ? '10px' : '15px',
-                    display: 'flex',
-                    gap: isMobile ? '6px' : '10px',
-                    flexDirection: isVerySmall ? 'column' : 'row'
-                  }}
+                  className="c-case-surface-c40d127c" style={{marginTop: isMobile ? '10px' : '15px', gap: isMobile ? '6px' : '10px', flexDirection: isVerySmall ? 'column' : 'row'}}
                 >
                   <button
                     onClick={handleOfficialReportClick}
-                    style={{
-                      flex: 1,
-                      padding: isMobile ? '8px' : '10px',
-                      backgroundColor: '#e74c3c',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: isMobile ? '4px' : '5px',
-                      cursor: 'pointer',
-                      fontWeight: 'bold',
-                      fontSize: isMobile ? '12px' : '14px'
-                    }}
+                    className="c-case-surface-96ee706e" style={{padding: isMobile ? '8px' : '10px',  }}
                   >
                     112 신고
                   </button>
                   <button
                     onClick={() => setIsShareModalOpen(true)}
-                    style={{
-                      flex: 1,
-                      padding: isMobile ? '8px' : '10px',
-                      backgroundColor: '#3498db',
-                      color: 'white',
-                      border: 'none',
-                      borderRadius: isMobile ? '4px' : '5px',
-                      cursor: 'pointer',
-                      fontWeight: 'bold',
-                      fontSize: isMobile ? '12px' : '14px'
-                    }}
+                    className="c-case-surface-3547f58f" style={{padding: isMobile ? '8px' : '10px',  }}
                   >
                     정보 공유
                   </button>
                 </div>
               </>
           </div>
-        </InfoWindow>
+        </DetailSurface>
       )}
 
       {isShareModalOpen && (

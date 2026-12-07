@@ -1,131 +1,81 @@
-import * as admin from "firebase-admin";
-import * as crypto from "crypto";
-import {Express, Request, Response} from "express";
-import {PublicSearchTab} from "./contracts";
+import type {Firestore} from "firebase-admin/firestore";
+import {randomUUID} from "node:crypto";
+import type {Express, Request, Response} from "express";
+import type {PublicSearchTab} from "./contracts";
 import {AlgoliaConfig, searchAlgoliaPublicRecords} from "./algolia-client";
 import {normalizeKoreanSearchText} from "./normalize-korean";
-import {searchPublicRecords} from "./search-service";
+import {searchPublicRecords, SearchOptions} from "./search-service";
+import {registerOfficialCaseFinder} from "./official-cases";
 import {loadReportingFeatureFlags, loadSearchFeatureFlags} from "../runtimeConfig";
 
-const SEARCH_TABS: PublicSearchTab[] = ["all", "cases", "reports", "news"];
-const SENSITIVE_QUERY = /(?:\b\d{2,3}-?\d{3,4}-?\d{4}\b|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\b\d{6}-?[1-4]\d{6}\b)/;
+const tabs: PublicSearchTab[] = ["all", "cases", "reports", "news"];
+const sensitive = /(?:\d{2,3}[.\s-]?\d{3,4}[.\s-]?\d{4}|[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\d{6}[\s-]?[1-4]\d{6})/;
+type Input = Omit<SearchOptions, "includeReports" | "preferred">;
 
-const parseSearchInput = (source: Record<string, unknown>) => {
-  const rawQuery = typeof source.q === "string" ? source.q : "";
-  const query = normalizeKoreanSearchText(rawQuery);
-  const tab = typeof source.tab === "string" && SEARCH_TABS.includes(source.tab as PublicSearchTab)
-    ? source.tab as PublicSearchTab
-    : "all";
+function parse(source: Record<string, unknown>, suggestions: boolean): Input | string {
   const filters = source.filters && typeof source.filters === "object" ? source.filters as Record<string, unknown> : {};
-  const region = normalizeKoreanSearchText(source.region || filters.region);
-  const requestedLimit = Number(source.limit);
-  const limit = Number.isFinite(requestedLimit) ? Math.min(50, Math.max(1, Math.floor(requestedLimit))) : 30;
-  return {query, rawQuery, tab, region, limit};
-};
-
-const validateQuery = (query: string, rawQuery = query): string | null => {
-  if (query.length < 2 && !/^[ㄱ-ㅎ]{2,}$/.test(query)) return "검색어는 2자 이상 입력해 주세요";
-  if (query.length > 80) return "검색어는 80자 이하로 입력해 주세요";
-  if (SENSITIVE_QUERY.test(rawQuery)) return "연락처·주민번호는 검색할 수 없습니다";
-  return null;
-};
+  const q = source.q ?? "";
+  const area = source.region ?? filters.region ?? "";
+  const tab = suggestions ? "cases" : source.tab ?? "all";
+  const sort = source.sort ?? "relevance";
+  const page = suggestions ? 1 : Number(source.page ?? 1);
+  const limit = Number(source.limit ?? (suggestions ? 8 : 30));
+  if (typeof q !== "string" || typeof area !== "string" || !tabs.includes(tab as PublicSearchTab) ||
+      (sort !== "date" && sort !== "relevance") || !Number.isInteger(page) || page < 1 || page > 100000 ||
+      !Number.isInteger(limit) || limit < 1) return "검색 조건을 확인해 주세요.";
+  if (q.length > 80 || area.length > 40) return "검색어는 80자, 지역은 40자 이하로 입력해 주세요.";
+  if ([q, area].some(value => sensitive.test(value.normalize("NFKC")))) return "연락처·주민번호는 검색할 수 없습니다.";
+  const query = normalizeKoreanSearchText(q);
+  const region = normalizeKoreanSearchText(area);
+  if ((q.trim() && !query) || (area.trim() && !region)) return "검색 조건을 확인해 주세요.";
+  if (query.replace(/ /g, "").length < 2 && region.replace(/ /g, "").length < 2) {
+    return "검색어나 지역을 2자 이상 입력해 주세요.";
+  }
+  return {query, region, tab: tab as PublicSearchTab, page, sort, limit: Math.min(suggestions ? 8 : 50, limit)};
+}
 
 export interface PublicSearchRouteOptions {
   getAlgoliaConfig?: () => Partial<AlgoliaConfig> | Promise<Partial<AlgoliaConfig>>;
 }
 
-export const registerPublicSearchRoutes = (
-  app: Express,
-  db: admin.firestore.Firestore,
-  options: PublicSearchRouteOptions = {},
-): void => {
-  const executeSearch = async (input: {
-    query: string;
-    tab: PublicSearchTab;
-    region?: string;
-    limit: number;
-  }) => {
-    const [reportingFlags, searchFlags] = await Promise.all([
-      loadReportingFeatureFlags(db),
-      loadSearchFeatureFlags(db),
-    ]);
-    const includeReports = reportingFlags.reports_public_indexing_enabled;
-    if (searchFlags.algolia_search_enabled && options.getAlgoliaConfig) {
-      try {
-        const result = await searchAlgoliaPublicRecords(await options.getAlgoliaConfig(), {...input, includeReports});
-        return {...result, provider: "algolia" as const};
-      } catch (error) {
-        const status = typeof error === "object" && error !== null && "response" in error ?
-          Number((error as {response?: {status?: unknown}}).response?.status) || undefined : undefined;
-        console.warn("Algolia public search unavailable; using Firestore fallback", {status});
-      }
-    }
-    const result = await searchPublicRecords(db, {...input, includeReports});
-    return {...result, provider: "firestore-fallback" as const};
-  };
-
-  const runSearch = async (source: Record<string, unknown>, res: Response) => {
+export const registerPublicSearchRoutes = (app: Express, db: Firestore, options: PublicSearchRouteOptions = {}) => {
+  registerOfficialCaseFinder(app, db, sensitive);
+  const run = async (req: Request, res: Response, suggestions = false) => {
+    res.set("Cache-Control", "private, no-store");
     const startedAt = Date.now();
-    const {query, rawQuery, tab, region, limit} = parseSearchInput(source);
-    const validationError = validateQuery(query, rawQuery);
-    if (validationError) return res.status(400).json({success: false, error: validationError});
-
+    const input = parse(req.method === "GET" ? req.query : req.body || {}, suggestions);
+    if (typeof input === "string") return res.status(400).json({success: false, error: input});
     try {
-      const result = await executeSearch({query, tab, region, limit});
-      const counts = result.items.reduce((value, item) => {
-        value[item.kind === "case" ? "cases" : item.kind === "report" ? "reports" : "news"] += 1;
-        return value;
-      }, {cases: 0, reports: 0, news: 0});
-      res.set("Cache-Control", "private, no-store");
+      const [reporting, search] = await Promise.all([loadReportingFeatureFlags(db), loadSearchFeatureFlags(db)]);
+      const includeReports = reporting.reports_public_indexing_enabled;
+      let preferred;
+      if (search.algolia_search_enabled && options.getAlgoliaConfig && input.sort === "relevance" && input.query) {
+        try {
+          const external = await searchAlgoliaPublicRecords(await options.getAlgoliaConfig(), {...input, limit: 50, includeReports});
+          preferred = external.items;
+        } catch {
+          console.warn("External ranking unavailable. Using local search.");
+        }
+      }
+      const result = await searchPublicRecords(db, {...input, includeReports, preferred});
+      const provider = preferred ? "algolia" : "firestore-fallback";
+      if (suggestions) {
+        return res.json({success: true, provider, suggestions: result.items.map(item => ({
+          id: item.id, kind: item.kind, label: item.title, regionLabel: item.regionLabel, href: item.href,
+        }))});
+      }
       return res.json({
-        success: true,
-        requestId: crypto.randomUUID(),
-        provider: result.provider,
-        tab,
-        items: result.items,
-        total: result.items.length,
-        capped: result.capped,
-        page: {hasMore: result.capped, limit},
-        counts,
-        appliedFilters: {region},
-        processingMs: Date.now() - startedAt,
-        freshness: {indexedAt: new Date().toISOString()},
+        success: true, requestId: randomUUID(), provider, tab: input.tab, sort: input.sort,
+        items: result.items, total: result.total, counts: result.counts, capped: result.capped,
+        unavailableSources: result.unavailableSources,
+        page: {number: input.page, hasMore: result.hasMore, limit: input.limit},
+        appliedFilters: {region: input.region}, processingMs: Date.now() - startedAt,
       });
-    } catch (_error) {
-      return res.status(503).json({success: false, error: "검색 서비스를 잠시 사용할 수 없습니다"});
+    } catch {
+      return res.status(503).json({success: false, error: "검색 서비스를 잠시 사용할 수 없습니다. 다시 시도해 주세요."});
     }
   };
-
-  app.post("/api/search/query", async (req: Request, res: Response) => runSearch(req.body || {}, res));
-
-  app.post("/api/search/suggestions", async (req: Request, res: Response) => {
-    const rawQuery = typeof req.body?.q === "string" ? req.body.q : "";
-    const query = normalizeKoreanSearchText(rawQuery);
-    const validationError = validateQuery(query, rawQuery);
-    if (validationError) return res.status(400).json({success: false, error: validationError});
-    const requestedLimit = Number(req.body?.limit);
-    const limit = Number.isFinite(requestedLimit) ? Math.min(8, Math.max(1, Math.floor(requestedLimit))) : 8;
-    try {
-      const result = await executeSearch({query, tab: "cases", limit});
-      const suggestions = result.items.slice(0, limit).map((item) => ({
-        id: item.id,
-        kind: item.kind,
-        label: item.title,
-        regionLabel: item.regionLabel,
-        href: item.href,
-      }));
-      res.set("Cache-Control", "private, no-store");
-      return res.json({success: true, provider: result.provider, suggestions});
-    } catch {
-      return res.status(503).json({success: false, error: "검색 제안을 잠시 사용할 수 없습니다"});
-    }
-  });
-
-  // 기존 공유 URL과 클라이언트의 무중단 전환을 위한 읽기 호환 경로다.
-  app.get("/api/search", async (req: Request, res: Response) => runSearch({
-    q: req.query.q,
-    tab: req.query.tab,
-    region: req.query.region,
-    limit: req.query.limit,
-  }, res));
+  app.post("/api/search/query", (req, res) => run(req, res));
+  app.post("/api/search/suggestions", (req, res) => run(req, res, true));
+  app.get("/api/search", (req, res) => run(req, res));
 };

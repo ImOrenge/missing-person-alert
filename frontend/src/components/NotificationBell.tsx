@@ -1,172 +1,81 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bell, CheckCircle, Heart, MessageCircle, AtSign } from 'lucide-react';
+import { AtSign, Bell, CheckCircle, Heart, MessageCircle } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { onAuthChange } from '../services/firebase';
 import {
-  CommentNotificationModel,
+  type CommentNotificationModel,
+  markNotificationRead,
   subscribeCommentNotifications,
-  markAllNotificationsRead
 } from '../services/notificationService';
 
-const typeLabels: Record<string, { icon: React.ReactNode; text: (notification: CommentNotificationModel) => string }> = {
-  like: {
-    icon: <Heart size={14} color="#e74c3c" />,
-    text: () => '댓글에 공감이 추가되었습니다'
-  },
-  reply: {
-    icon: <MessageCircle size={14} color="#3498db" />,
-    text: () => '내 댓글에 새로운 답글이 달렸습니다'
-  },
-  mention: {
-    icon: <AtSign size={14} color="#9b59b6" />,
-    text: () => '댓글에서 언급되었습니다'
-  }
+const typeLabels: Record<string, { icon: React.ReactNode; text: string }> = {
+  like: { icon: <Heart size={15} />, text: '내 글에 공감이 추가되었습니다' },
+  reply: { icon: <MessageCircle size={15} />, text: '내 글에 새로운 답글이 달렸습니다' },
+  mention: { icon: <AtSign size={15} />, text: '글에서 언급되었습니다' },
 };
 
-const NotificationBell: React.FC<{ onOpenCommunity?: (personId?: string) => void }> = ({ onOpenCommunity }) => {
+interface NotificationBellProps {
+  onOpenCommunity?: (personId?: string, itemId?: string) => void;
+}
+
+export default function NotificationBell({ onOpenCommunity }: NotificationBellProps) {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [notifications, setNotifications] = useState<CommentNotificationModel[]>([]);
   const [isPanelOpen, setIsPanelOpen] = useState(false);
 
+  useEffect(() => onAuthChange(setCurrentUser), []);
   useEffect(() => {
-    const unsubscribe = onAuthChange(user => setCurrentUser(user));
-    return unsubscribe;
-  }, []);
-
-  useEffect(() => {
-    if (!currentUser) {
-      setNotifications([]);
-      return;
-    }
-    const unsubscribe = subscribeCommentNotifications(currentUser.uid, setNotifications);
-    return unsubscribe;
+    if (!currentUser) { setNotifications([]); return undefined; }
+    return subscribeCommentNotifications(currentUser.uid, setNotifications);
   }, [currentUser]);
 
-  const unreadCount = useMemo(() => notifications.filter(notification => !notification.isRead).length, [notifications]);
+  const unreadCount = useMemo(() => notifications.filter((notification) => !notification.isRead).length, [notifications]);
+  if (!currentUser) return null;
 
-  const togglePanel = async () => {
-    if (!currentUser) {
-      setIsPanelOpen(false);
-      return;
-    }
-    const nextState = !isPanelOpen;
-    setIsPanelOpen(nextState);
-    if (nextState) {
-      await markAllNotificationsRead(notifications).catch(() => undefined);
-    }
+  const openNotification = (notification: CommentNotificationModel) => {
+    onOpenCommunity?.(notification.missingPersonId, notification.replyCommentId || notification.commentId);
+    void markNotificationRead(notification.notificationId).catch(() => undefined);
+    setIsPanelOpen(false);
   };
 
-  if (!currentUser) {
-    return null;
-  }
-
   return (
-    <div style={{ position: 'relative' }}>
+    <div className="relative">
       <button
-        onClick={togglePanel}
-        style={{
-          position: 'relative',
-          padding: '10px',
-          borderRadius: '50%',
-          backgroundColor: isPanelOpen ? '#c0392b' : 'rgba(255,255,255,0.12)',
-          border: 'none',
-          color: 'white',
-          cursor: 'pointer'
-        }}
+        type="button"
+        onClick={() => setIsPanelOpen((open) => !open)}
+        aria-label={`댓글 알림${unreadCount > 0 ? `, 읽지 않음 ${unreadCount}건` : ''}`}
+        aria-expanded={isPanelOpen}
+        aria-haspopup="dialog"
+        className="relative grid h-10 w-10 place-items-center rounded-sm border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50"
       >
         <Bell size={18} />
-        {unreadCount > 0 && (
-          <span
-            style={{
-              position: 'absolute',
-              top: 6,
-              right: 6,
-              minWidth: '18px',
-              height: '18px',
-              borderRadius: '999px',
-              backgroundColor: '#e74c3c',
-              color: 'white',
-              fontSize: '11px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              padding: '0 4px',
-              fontWeight: 600
-            }}
-          >
-            {unreadCount > 9 ? '9+' : unreadCount}
-          </span>
-        )}
+        {unreadCount > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-sm bg-red-600 px-1 text-sm font-bold text-white">{unreadCount > 9 ? '9+' : unreadCount}</span>}
       </button>
 
       {isPanelOpen && (
-        <div
-          style={{
-            position: 'absolute',
-            top: '110%',
-            right: 0,
-            width: '320px',
-            maxHeight: '360px',
-            backgroundColor: 'white',
-            borderRadius: '12px',
-            boxShadow: '0 12px 40px rgba(0,0,0,0.15)',
-            overflow: 'hidden',
-            border: '1px solid rgba(231, 76, 60, 0.1)',
-            zIndex: 1000
-          }}
-        >
-          <div style={{ padding: '12px 16px', borderBottom: '1px solid #f0f0f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <CheckCircle size={16} color="#e74c3c" />
-              <span style={{ fontSize: '13px', fontWeight: 600, color: '#2c3e50' }}>댓글 알림</span>
-            </div>
-            {unreadCount > 0 && (
-              <span style={{ fontSize: '11px', color: '#e74c3c' }}>{unreadCount}건 읽지 않음</span>
-            )}
+        <section role="dialog" aria-label="댓글 알림 목록" className="absolute right-0 top-[calc(100%+0.5rem)] z-[1100] w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-none border border-slate-200 bg-white text-left ">
+          <header className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+            <span className="flex items-center gap-2 text-sm font-bold text-slate-900"><CheckCircle size={16} className="text-[var(--portal-red-600)]" />댓글 알림</span>
+            {unreadCount > 0 && <span className="text-sm font-bold text-red-600">{unreadCount}건 읽지 않음</span>}
+          </header>
+          <div className="max-h-72 overflow-y-auto">
+            {notifications.length === 0 ? <p className="px-4 py-10 text-center text-sm text-slate-500">아직 도착한 알림이 없습니다.</p> : notifications.map((notification) => {
+              const meta = typeLabels[notification.type] || typeLabels.mention;
+              return (
+                <button
+                  key={notification.notificationId}
+                  type="button"
+                  onClick={() => openNotification(notification)}
+                  className={`flex w-full gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-b-0 ${notification.isRead ? 'bg-white' : 'bg-red-50/70'} hover:bg-slate-50`}
+                >
+                  <span className="mt-0.5 text-[var(--portal-navy-800)]">{meta.icon}</span>
+                  <span className="min-w-0 flex-1"><strong className="block text-sm text-slate-800">{meta.text}</strong><span className="mt-1 block text-sm text-slate-500">{notification.createdAtDate.toLocaleString('ko-KR')}</span></span>
+                </button>
+              );
+            })}
           </div>
-
-          <div style={{ maxHeight: '300px', overflowY: 'auto' }}>
-            {notifications.length === 0 ? (
-              <div style={{ padding: '40px 16px', textAlign: 'center', color: '#95a5a6', fontSize: '13px' }}>
-                아직 도착한 알림이 없습니다.
-              </div>
-            ) : (
-              notifications.map(notification => {
-                const meta = typeLabels[notification.type] || typeLabels['mention'];
-                const isRead = notification.isRead;
-
-                return (
-                  <div
-                    key={notification.notificationId}
-                    onClick={() => onOpenCommunity?.(notification.missingPersonId)}
-                    style={{
-                      padding: '12px 16px',
-                      borderBottom: '1px solid #f5f5f5',
-                      backgroundColor: isRead ? 'white' : 'rgba(231, 76, 60, 0.08)',
-                      display: 'flex',
-                      gap: '10px',
-                      alignItems: 'flex-start',
-                      cursor: onOpenCommunity ? 'pointer' : 'default'
-                    }}
-                  >
-                    <div style={{ marginTop: '2px' }}>
-                      {meta.icon}
-                    </div>
-                    <div style={{ flex: 1 }}>
-                      <p style={{ margin: 0, fontSize: '13px', color: '#2c3e50' }}>{meta.text(notification)}</p>
-                      <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#95a5a6' }}>
-                        {notification.createdAtDate.toLocaleString('ko-KR')}
-                      </p>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
+        </section>
       )}
     </div>
   );
-};
-
-export default NotificationBell;
+}

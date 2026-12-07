@@ -1,4 +1,15 @@
+export interface ReportPersonInfo {
+  name?: string;
+  age?: number;
+  gender?: 'male' | 'female' | 'unknown';
+  missingDate?: string;
+  clothing?: string;
+  characteristics?: string;
+}
+
 export interface PublicMapReportDto {
+  publicPerson?: ReportPersonInfo | null;
+  media?: Array<{ id: string; mediaType: 'image'; url: string }>;
   id: string;
   kind: 'report';
   caseId: string;

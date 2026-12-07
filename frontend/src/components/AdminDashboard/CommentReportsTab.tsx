@@ -1,3 +1,4 @@
+import '../../styles/components/admin-surfaces.css';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle, Eye, EyeOff, RefreshCw, Shield, Filter, Info } from 'lucide-react';
 import { toast } from 'react-toastify';
@@ -92,46 +93,30 @@ const CommentReportsTab: React.FC = () => {
     return reports.filter(report =>
       report.commentId.toLowerCase().includes(term) ||
       report.reportedBy.toLowerCase().includes(term) ||
+      (report.comment?.title?.toLowerCase() ?? '').includes(term) ||
       (report.comment?.content?.toLowerCase() ?? '').includes(term)
     );
   }, [reports, searchTerm]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-      <div style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        gap: '12px',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        backgroundColor: '#f8f9fa',
-        borderRadius: '12px',
-        padding: '14px 18px',
-        border: '1px solid #e0e0e0'
-      }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Shield size={20} color="#e67e22" />
+    <div className="c-admin-surface-89dbb6c2" >
+      <div className="c-admin-surface-11cfb227" >
+        <div className="c-admin-surface-ca8dfae5" >
+          <Shield size={20} color="#8a5200" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '16px', color: '#2c3e50', fontWeight: 600 }}>댓글 신고 관리</h3>
-            <p style={{ margin: 0, fontSize: '12px', color: '#7f8c8d' }}>
+            <h3 className="c-admin-surface-77dbe3d5" >댓글 신고 관리</h3>
+            <p className="c-admin-surface-f492c0bf" >
               신고된 댓글을 검토하고, 숨김 및 처리 상태를 관리합니다
             </p>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-          <div style={{ position: 'relative' }}>
-            <Filter size={16} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: '#95a5a6' }} />
+        <div className="c-admin-surface-0da5f422" >
+          <div className="c-admin-surface-a8a90353" >
+            <Filter size={16} className="c-admin-surface-c103c253"  />
             <select
               value={statusFilter}
               onChange={(event) => setStatusFilter(event.target.value as ReportStatus)}
-              style={{
-                padding: '8px 10px 8px 34px',
-                borderRadius: '8px',
-                border: '1px solid #dcdde1',
-                fontSize: '13px',
-                color: '#2c3e50',
-                backgroundColor: 'white'
-              }}
+              className="c-admin-surface-97d16c95"
             >
               <option value="pending">처리 대기</option>
               <option value="resolved">처리 완료</option>
@@ -141,18 +126,7 @@ const CommentReportsTab: React.FC = () => {
           <button
             onClick={() => loadReports(statusFilter)}
             disabled={loading}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              padding: '8px 14px',
-              borderRadius: '8px',
-              border: 'none',
-              backgroundColor: '#3498db',
-              color: 'white',
-              fontSize: '13px',
-              cursor: loading ? 'not-allowed' : 'pointer'
-            }}
+            className="c-admin-surface-ab64bc81" style={{cursor: loading ? 'not-allowed' : 'pointer'}}
           >
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
             새로고침
@@ -160,53 +134,41 @@ const CommentReportsTab: React.FC = () => {
         </div>
       </div>
 
-      <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: '180px', backgroundColor: '#fff', borderRadius: '10px', padding: '12px', border: '1px solid #ecf0f1' }}>
-          <p style={{ margin: '0 0 4px 0', fontSize: '12px', color: '#7f8c8d' }}>전체 신고</p>
-          <p style={{ margin: 0, fontSize: '24px', fontWeight: 'bold', color: '#2c3e50' }}>{reports.length}</p>
+      <div className="c-admin-surface-4699da6b" >
+        <div className="c-admin-surface-54dc533a" >
+          <p className="c-admin-surface-6a62103b" >전체 신고</p>
+          <p className="c-admin-surface-0e1adc50" >{reports.length}</p>
         </div>
-        <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flex: 2, minWidth: '240px' }}>
+        <div className="c-admin-surface-e4dd64bc" >
           <input
             value={searchTerm}
             onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder="댓글 ID, 신고자, 내용 검색..."
-            style={{
-              flex: 1,
-              padding: '10px',
-              borderRadius: '8px',
-              border: '1px solid #dcdde1',
-              fontSize: '13px',
-              color: '#2c3e50'
-            }}
+            placeholder="글 ID, 신고자, 제목, 내용 검색"
+            className="c-admin-surface-aaf0e046"
           />
         </div>
       </div>
 
-      <div style={{
-        backgroundColor: 'white',
-        borderRadius: '12px',
-        border: '1px solid #ecf0f1',
-        overflow: 'hidden'
-      }}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 0.6fr 0.8fr', gap: '12px', padding: '14px', borderBottom: '1px solid #ecf0f1', backgroundColor: '#f8f9fa', fontSize: '12px', color: '#7f8c8d', fontWeight: 600 }}>
-          <span>댓글 내용</span>
+      <div className="c-admin-surface-9562671b" >
+        <div className="c-admin-surface-5d0cc33d" >
+          <span>게시글·댓글 내용</span>
           <span>신고 정보</span>
           <span>상태</span>
           <span>신고일</span>
-          <span style={{ textAlign: 'right' }}>액션</span>
+          <span className="c-admin-surface-30489cbd" >액션</span>
         </div>
 
         {loading ? (
-          <div style={{ padding: '40px', textAlign: 'center', color: '#95a5a6' }}>
+          <div className="c-admin-surface-8f8d675d" >
             신고 목록을 불러오는 중...
           </div>
         ) : filteredReports.length === 0 ? (
-          <div style={{ padding: '40px', textAlign: 'center', color: '#95a5a6', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
+          <div className="c-admin-surface-153825c9" >
             <Info size={28} />
             <span>표시할 신고가 없습니다</span>
           </div>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
+          <div className="c-admin-surface-e2cc18db" >
             {filteredReports.map(report => {
               const comment = report.comment;
               const resolving = actionState.resolvingId === report.reportId;
@@ -214,83 +176,65 @@ const CommentReportsTab: React.FC = () => {
               const commentHidden = comment?.isHidden;
 
               return (
-                <div key={report.reportId} style={{ borderTop: '1px solid #f0f2f4', display: 'grid', gridTemplateColumns: '1.2fr 1fr 1fr 0.6fr 0.8fr', gap: '12px', padding: '16px', alignItems: 'flex-start', fontSize: '13px' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: '#7f8c8d' }}>
-                      <AlertTriangle size={14} color="#e67e22" />
+                <div key={report.reportId} className="c-admin-surface-93b94f83" >
+                  <div className="c-admin-surface-d08feb79" >
+                    <div className="c-admin-surface-18bb87da" >
+                      <AlertTriangle size={14} color="#8a5200" />
                       <span>{report.commentId}</span>
                     </div>
-                    <p style={{ margin: 0, color: '#2c3e50', lineHeight: 1.5 }}>{comment?.content || '댓글 내용을 불러올 수 없습니다'}</p>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', fontSize: '11px', color: '#95a5a6' }}>
+                    {comment?.title && <strong className="block break-words">{comment.title}</strong>}
+                    <p className="c-admin-surface-40c5dac1" >{comment?.content || '내용을 불러올 수 없습니다'}</p>
+                    <div className="c-admin-surface-04d6ce03" >
                       <span>작성자: {comment?.nickname || '알 수 없음'}</span>
-                      <span>공감 신고: {comment?.reportCount ?? 0}회</span>
+                      <span>신고: {comment?.reportCount ?? 0}회</span>
                       <span>유형: {comment?.type ?? '미정'}</span>
                     </div>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    <span style={{ fontWeight: 600 }}>{reasonLabels[report.reason]}</span>
-                    <span style={{ fontSize: '12px', color: '#7f8c8d' }}>신고자: {report.reportedBy}</span>
+                  <div className="c-admin-surface-d08feb79" >
+                    <span className="c-admin-surface-21a1be8a" >{reasonLabels[report.reason]}</span>
+                    <span className="c-admin-surface-7518515b" >신고자: {report.reportedBy}</span>
                     {report.description && (
-                      <p style={{ margin: 0, color: '#2c3e50', fontSize: '12px', lineHeight: 1.5 }}>{report.description}</p>
+                      <p className="c-admin-surface-72f89244" >{report.description}</p>
                     )}
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <span style={{
-                      padding: '6px 10px',
-                      borderRadius: '999px',
-                      backgroundColor: {
+                  <div className="c-admin-surface-620e22a4" >
+                    <span className="c-admin-surface-6017f8c6" style={{backgroundColor: {
                         pending: '#fff3cd',
                         resolved: '#d4efdf',
                         dismissed: '#d6eaf8'
-                      }[report.status],
-                      color: {
+                      }[report.status], color: {
                         pending: '#a67c00',
                         resolved: '#1e8449',
                         dismissed: '#21618c'
-                      }[report.status],
-                      fontWeight: 600,
-                      fontSize: '12px',
-                      textAlign: 'center'
-                    }}>
+                      }[report.status]}}>
                       {statusLabels[report.status]}
                     </span>
                     {report.resolvedBy && (
-                      <span style={{ fontSize: '12px', color: '#7f8c8d' }}>
+                      <span className="c-admin-surface-7518515b" >
                         처리자: {report.resolvedBy}
                       </span>
                     )}
                     {report.resolvedAt && (
-                      <span style={{ fontSize: '12px', color: '#7f8c8d' }}>
+                      <span className="c-admin-surface-7518515b" >
                         처리일: {report.resolvedAt.toLocaleString('ko-KR')}
                       </span>
                     )}
                   </div>
 
-                  <div style={{ fontSize: '12px', color: '#2c3e50' }}>
+                  <div className="c-admin-surface-8dbc0bd5" >
                     <div>{report.createdAt.toLocaleDateString('ko-KR')}</div>
-                    <div style={{ color: '#95a5a6' }}>{report.createdAt.toLocaleTimeString('ko-KR')}</div>
+                    <div className="c-admin-surface-5f0b0fa3" >{report.createdAt.toLocaleTimeString('ko-KR')}</div>
                   </div>
 
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', alignItems: 'flex-end' }}>
+                  <div className="c-admin-surface-1887d794" >
                     {report.status === 'pending' && (
-                      <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                      <div className="c-admin-surface-a8b26029" >
                         <button
                           onClick={() => handleResolve(report, 'resolved', true)}
                           disabled={resolving}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            padding: '6px 10px',
-                            borderRadius: '6px',
-                            border: 'none',
-                            backgroundColor: '#c0392b',
-                            color: 'white',
-                            cursor: resolving ? 'default' : 'pointer',
-                            fontSize: '12px'
-                          }}
+                          className="c-admin-surface-32cab873" style={{cursor: resolving ? 'default' : 'pointer'}}
                         >
                           <AlertTriangle size={12} />
                           숨김 처리
@@ -298,18 +242,7 @@ const CommentReportsTab: React.FC = () => {
                         <button
                           onClick={() => handleResolve(report, 'resolved', false)}
                           disabled={resolving}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            padding: '6px 10px',
-                            borderRadius: '6px',
-                            border: '1px solid #27ae60',
-                            backgroundColor: 'white',
-                            color: '#27ae60',
-                            cursor: resolving ? 'default' : 'pointer',
-                            fontSize: '12px'
-                          }}
+                          className="c-admin-surface-fb7b16f7" style={{cursor: resolving ? 'default' : 'pointer'}}
                         >
                           <CheckCircle size={12} />
                           유지
@@ -321,15 +254,7 @@ const CommentReportsTab: React.FC = () => {
                       <button
                         onClick={() => handleResolve(report, 'dismissed', false)}
                         disabled={resolving}
-                        style={{
-                          padding: '6px 12px',
-                          borderRadius: '6px',
-                          border: 'none',
-                          backgroundColor: '#5dade2',
-                          color: 'white',
-                          cursor: resolving ? 'default' : 'pointer',
-                          fontSize: '12px'
-                        }}
+                        className="c-admin-surface-5a6714d0" style={{cursor: resolving ? 'default' : 'pointer'}}
                       >
                         다시 검토
                       </button>
@@ -338,18 +263,7 @@ const CommentReportsTab: React.FC = () => {
                     <button
                       onClick={() => handleToggleVisibility(report, !commentHidden)}
                       disabled={togglingVisibility}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        padding: '6px 10px',
-                        borderRadius: '6px',
-                        border: '1px solid #dcdde1',
-                        backgroundColor: 'white',
-                        color: '#2c3e50',
-                        cursor: togglingVisibility ? 'default' : 'pointer',
-                        fontSize: '12px'
-                      }}
+                      className="c-admin-surface-b15768ea" style={{cursor: togglingVisibility ? 'default' : 'pointer'}}
                     >
                       {commentHidden ? <Eye size={12} /> : <EyeOff size={12} />}
                       {commentHidden ? '노출' : '숨김'}

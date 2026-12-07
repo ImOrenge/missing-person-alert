@@ -3,10 +3,25 @@
     "public": "frontend/build",
     "ignore": [
       "firebase.json",
+      "index.html",
       "**/.*",
       "**/node_modules/**"
     ],
+    "redirects": [{"source": "/index.html", "destination": "/", "type": 301}],
     "rewrites": [
+      {"source": "/", "function": {"functionId": "api", "region": "asia-northeast3"}},
+      {"source": "/map", "destination": "/landing-map.html"},
+      {"source": "/map/", "destination": "/landing-map.html"},
+      {"source": "/statistics", "destination": "/landing-statistics.html"},
+      {"source": "/statistics/", "destination": "/landing-statistics.html"},
+      {"source": "/about/transparency", "destination": "/landing-about-transparency.html"},
+      {"source": "/about/transparency/", "destination": "/landing-about-transparency.html"},
+      {"source": "/about/data", "destination": "/landing-about-data.html"},
+      {"source": "/about/data/", "destination": "/landing-about-data.html"},
+      {"source": "/impact", "destination": "/landing-impact.html"},
+      {"source": "/impact/", "destination": "/landing-impact.html"},
+      {"source": "/alerts", "destination": "/landing-alerts.html"},
+      {"source": "/alerts/", "destination": "/landing-alerts.html"},
       {
         "source": "/share/**",
         "function": {
@@ -48,7 +63,7 @@
       },
       {
         "source": "**",
-        "destination": "/index.html"
+        "destination": "/app-shell.html"
       }
     ],
     "headers": [
@@ -67,6 +82,15 @@
           {
             "key": "Cache-Control",
             "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/portal-shell.css",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300, must-revalidate"
           }
         ]
       },
@@ -101,6 +125,14 @@
         "headers": [{"key": "X-Robots-Tag", "value": "noindex, follow, noarchive"}]
       },
       {
+        "source": "/community",
+        "headers": [{"key": "X-Robots-Tag", "value": "noindex, follow, noarchive"}]
+      },
+      {
+        "source": "/community/**",
+        "headers": [{"key": "X-Robots-Tag", "value": "noindex, follow, noarchive"}]
+      },
+      {
         "source": "/admin",
         "headers": [{"key": "X-Robots-Tag", "value": "noindex, nofollow, noarchive"}]
       },
@@ -117,7 +149,11 @@
         "headers": [{"key": "X-Robots-Tag", "value": "noindex, follow, noarchive"}]
       },
       {
-        "source": "/alerts",
+        "source": "/portal-entry.js",
+        "headers": [{"key": "Cache-Control", "value": "no-store"}]
+      },
+      {
+        "source": "/@(app-shell|landing-*).html",
         "headers": [{"key": "X-Robots-Tag", "value": "noindex, follow, noarchive"}]
       },
       {
@@ -145,6 +181,8 @@
       "ignore": [
         "node_modules",
         ".git",
+        ".env",
+        ".env.*",
         "artifacts",
         "firebase-debug.log",
         "firebase-debug.*.log",

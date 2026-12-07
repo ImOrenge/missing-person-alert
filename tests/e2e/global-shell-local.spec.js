@@ -33,6 +33,7 @@ const publicReports = [
 ];
 
 test.beforeEach(async ({ page }) => {
+  await page.route('**/api/safe182/missing-persons', route => route.fulfill({json:{result:'00',list:[],totalCount:0,capped:false}}));
   await page.route('**/api/config/ui', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, schemaVersion: 1, flags }) }));
   await page.route('**/api/v2/explore/reports**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, items: publicReports, total: publicReports.length, capped: false }) }));
 });
@@ -67,7 +68,7 @@ test('home and profile reuse one global header and profile uses horizontal tabs'
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/');
   await expect(page.locator('.c-app-header')).toHaveCount(1);
-  await expect(page.getByRole('heading', { name: '실종자·지역·인상착의 통합 검색', level: 1 })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '전국 실종자 현황 및 실종 알림', level: 1 })).toBeVisible();
   await page.screenshot({ path: 'artifacts/global-shell/home-desktop.png', fullPage: true });
 
   await page.goto('/profile');

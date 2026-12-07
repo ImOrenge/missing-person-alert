@@ -1,3 +1,4 @@
+import { addressRegion } from '../utils/addressRegion';
 import { create } from 'zustand';
 import { MissingPerson, EmergencyMessage, FilterState, TimeRange } from '../types';
 
@@ -134,8 +135,14 @@ export const useEmergencyStore = create<EmergencyStore>((set, get) => ({
   },
 
   setMissingPersons: (persons: MissingPerson[]) => {
-    set(() => ({
-      missingPersons: persons
+    // Queued alerts must reflect removals and corrections in the next snapshot.
+    const current = new Map(persons.map(person => [person.id, person]));
+    set(state => ({
+      missingPersons: persons,
+      newPersonAlerts: state.newPersonAlerts.map(alert => ({
+        ...alert,
+        persons: alert.persons.map(person => current.get(person.id)).filter((person): person is MissingPerson => Boolean(person)),
+      })).filter(alert => alert.persons.length > 0),
     }));
   },
 
@@ -195,8 +202,8 @@ export const useEmergencyStore = create<EmergencyStore>((set, get) => ({
     const filtered = missingPersons.filter((person) => {
       // 지역 필터
       if (filters.regions.length > 0) {
-        const personRegion = person.location.address.split(' ')[0];
-        if (!filters.regions.includes(personRegion)) {
+        const personRegion = addressRegion(person.location?.address);
+        if (!filters.regions.some(region => addressRegion(region) === personRegion)) {
           return false;
         }
       }

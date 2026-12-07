@@ -33,6 +33,6 @@ export const withdrawOwnReportV2 = async (reportId: string): Promise<void> => {
   await apiClient.post(`/api/v2/reports/${encodeURIComponent(reportId)}/withdraw`, {}, { headers: await authHeaders() });
 };
 
-export const submitAdditionalReportInformation = async (reportId: string, expectedVersion: number, message: string): Promise<void> => {
-  await apiClient.post(`/api/v2/reports/${encodeURIComponent(reportId)}/additional-information`, { expectedVersion, message }, { headers: await authHeaders() });
+export const submitAdditionalReportInformation = async (reportId: string, expectedVersion: number, message: string, attachment?: {clientRequestId: string; mediaIds: string[]}): Promise<void> => {
+  await apiClient.post(`/api/v2/reports/${encodeURIComponent(reportId)}/additional-information`, { expectedVersion, message, ...attachment }, { headers: await authHeaders() });
 };

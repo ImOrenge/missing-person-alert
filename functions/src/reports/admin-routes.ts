@@ -1,3 +1,4 @@
+import {publicCase} from "../publicEligibility";
 import * as admin from "firebase-admin";
 import {FieldValue, Timestamp} from "firebase-admin/firestore";
 import * as crypto from "crypto";
@@ -6,6 +7,8 @@ import {decryptContact, EncryptedContactEnvelope} from "./contact-encryption";
 import {loadReportingFeatureFlags} from "../runtimeConfig";
 import {deriveRegionCode} from "../notifications/dispatcher";
 import {geohashForLocation} from "geofire-common";
+import {parseReportPersonInfo} from "./person-info";
+import {isSupplementDraft, supplementalPath} from "./supplements";
 
 type AdminRole = "reportModerator" | "seniorModerator" | "agencyOperator" | "privacyOfficer" | "systemAdmin";
 type AuthedRequest = Request & {user?: admin.auth.DecodedIdToken};
@@ -96,6 +99,7 @@ export const registerAdminReportRoutes = (app: Express, dependencies: Dependenci
           reportId: document.id, receiptNumber: data.receiptNumber, caseId: data.caseId || null,
           reportType: data.reportType, occurredAt: data.occurredAt, status: data.status,
           version: data.version, hasMedia: Array.isArray(data.mediaIds) && data.mediaIds.length > 0,
+          supplementCount: Number(data.supplementCount || 0),
           locationLabel: cleanText(data.exactLocation?.address, 200), updatedAt: data.updatedAt?.toDate?.().toISOString(),
         };
       });
@@ -116,18 +120,47 @@ export const registerAdminReportRoutes = (app: Express, dependencies: Dependenci
       data.mediaDraftId
         ? db.collection("reportMediaDrafts").doc(String(data.mediaDraftId)).collection("media").limit(5).get()
         : Promise.resolve(null),
-      snapshot.ref.collection("additionalInformation").orderBy("createdAt", "desc").limit(10).get(),
+      snapshot.ref.collection("additionalInformation").orderBy("createdAt", "desc").get(),
     ]);
     return res.json({success: true, report: {
       reportId: snapshot.id, receiptNumber: data.receiptNumber, caseId: data.caseId, reportType: data.reportType,
       occurredAt: data.occurredAt, exactLocation: data.exactLocation, rawText: data.rawText,
+      person: parseReportPersonInfo(data.person),
       mediaIds: data.mediaIds || [], media: mediaSnapshot?.docs.filter((item) => (data.mediaIds || []).includes(item.id)).map((item) => ({mediaId: item.id, status: item.data().scanStatus, exifStripped: item.data().exifStripped === true, manualMaskConfirmed: item.data().manualMaskConfirmed === true})) || [], status: data.status, visibility: data.visibility, version: data.version,
       additionalInformation: additionalInformationSnapshot.docs.map((document) => ({
+        id: document.id,
+        mediaIds: hasRole(req.user, ["reportModerator","seniorModerator"]) && Array.isArray(document.data().mediaIds)
+          ? document.data().mediaIds : [],
         message: cleanText(document.data().message, 1000),
         createdAt: document.data().createdAt?.toDate?.().toISOString(),
       })),
       createdAt: data.createdAt?.toDate?.().toISOString(), updatedAt: data.updatedAt?.toDate?.().toISOString(),
     }});
+  });
+
+  app.get("/api/v2/admin/reports/:reportId/additional-information/:draft/media/:mediaId", authenticate, reviewer, async (req: AuthedRequest, res: Response) => {
+    const {reportId,draft,mediaId} = req.params;
+    const missing = () => res.status(404).json({success:false,error:"MEDIA_NOT_FOUND"});
+    if (req.header("x-access-purpose") !== "moderation_review") return res.status(400).json({success:false,error:"ACCESS_PURPOSE_REQUIRED"});
+    if (!isSupplementDraft(draft) || !/^[a-f0-9]{32}$/.test(mediaId)) return missing();
+    try {
+      if (!(await loadReportingFeatureFlags(db)).reports_media_enabled) return missing();
+      const report = db.collection("sightingReports").doc(reportId);
+      const draftRef = db.collection("reportMediaDrafts").doc(draft);
+      const [record,entry,binding,file] = await db.getAll(report,report.collection("additionalInformation").doc(draft),
+        draftRef,draftRef.collection("media").doc(mediaId));
+      const uid = record.get("ownerUid");
+      if (!uid || record.get("status")==="withdrawn" || entry.get("mediaDraftId")!==draft ||
+          !entry.get("mediaIds")?.includes(mediaId) || binding.get("ownerUid")!==uid ||
+          binding.get("reportId")!==reportId || binding.get("privateSupplement")!==true ||
+          file.get("ownerUid")!==uid || file.get("draftId")!==draft || file.get("scanStatus")!=="normalized" ||
+          file.get("exifStripped")!==true || file.get("normalizedPath")!==supplementalPath(uid,draft,mediaId)) return missing();
+      await audit(db,{event:"report_supplement_photo_viewed",actorUid:req.user!.uid,reportId,purpose:"moderation_review"});
+      const [bytes] = await admin.storage().bucket().file(supplementalPath(uid,draft,mediaId)).download();
+      return res.set("X-Content-Type-Options","nosniff").type("image/webp").send(bytes);
+    } catch {
+      return res.status(503).json({success:false,error:"PRIVATE_MEDIA_UNAVAILABLE"});
+    }
   });
 
   app.post("/api/v2/admin/reports/:reportId/media/:mediaId/approve", authenticate, senior, requireAdminMutations, async (req: AuthedRequest, res: Response) => {
@@ -305,7 +338,7 @@ export const registerAdminReportRoutes = (app: Express, dependencies: Dependenci
           const id = approvedMediaIds[index];
           const destination = `report-public/${reportRef.id}/${id}/${expectedVersion + 1}.webp`;
           await bucket.file(media.normalizedPath).copy(bucket.file(destination));
-          await bucket.file(destination).setMetadata({contentType: "image/webp", cacheControl: "public,max-age=31536000,immutable", metadata: {reportId: reportRef.id, mediaId: id, publicationRevision: String(expectedVersion + 1), exifStripped: "true"}});
+          await bucket.file(destination).setMetadata({contentType: "image/webp", cacheControl: "private,no-store", metadata: {reportId: reportRef.id, mediaId: id, publicationRevision: String(expectedVersion + 1), exifStripped: "true"}});
           copiedPublicPaths.push(destination);
           publicMedia.push({id, mediaType: "image", url: `https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket.name)}/o/${encodeURIComponent(destination)}?alt=media`});
         }
@@ -317,8 +350,12 @@ export const registerAdminReportRoutes = (app: Express, dependencies: Dependenci
         if (data?.version !== expectedVersion) throw new Error("REVIEW_CONFLICT");
         if (!["submitted", "triage", "needs_information"].includes(data?.status)) throw new Error("INVALID_STATUS_TRANSITION");
         const caseId = cleanText(data?.caseId, 200) || null;
+        if (caseId && !publicCase((await transaction.get(db.collection("missingPersons").doc(caseId))).data())) throw new Error("PUBLIC_CONTENT_UNAVAILABLE");
         if (!caseId && data?.reportType !== "new_case_lead") throw new Error("CASE_REQUIRED_FOR_PUBLICATION");
         const publicDescription = cleanText(data.rawText, 2000);
+        const publicPerson = data.person == null ? null : parseReportPersonInfo(data.person);
+        if (data.person != null && !publicPerson) throw new Error("PUBLIC_CONTENT_UNAVAILABLE");
+        if (publicPerson && containsPublicSensitiveText(JSON.stringify(publicPerson))) throw new Error("PUBLIC_CONTENT_CONTAINS_SENSITIVE_TEXT");
         const publicLocationText = cleanText(data.exactLocation?.address, 300);
         if (publicDescription.length < 20 || publicLocationText.length < 3) throw new Error("PUBLIC_CONTENT_UNAVAILABLE");
         if (containsPublicSensitiveText(publicDescription)) throw new Error("PUBLIC_CONTENT_CONTAINS_SENSITIVE_TEXT");
@@ -342,12 +379,17 @@ export const registerAdminReportRoutes = (app: Express, dependencies: Dependenci
         transaction.set(publicRef, {
           reportId: reportRef.id, caseId, reportType: data.reportType, occurredAt: data.occurredAt,
           status: "approved", visibility: "public", publicDescription, publicLocationText,
+          ...(publicPerson ? {publicPerson} : {}),
           regionCode,
           publicLocation, publicRadiusM,
           publicGeohash: geohashForLocation([publicLocation.lat, publicLocation.lng]),
           media: publicMedia,
           sourceLabel: "사용자 제보 · 운영 검토 완료", publicationRevision: nextVersion,
-          publicSummary: {title: `${publicLocationText} 목격 제보`, summary: publicDescription, regionLabel: publicLocationText},
+          publicSummary: {
+            title: publicPerson?.name ? `${publicPerson.name}${publicPerson.age !== undefined ? ` · ${publicPerson.age}세` : ""} · 사용자 제보` : `${publicLocationText} 목격 제보`,
+            summary: publicDescription, regionLabel: publicLocationText,
+            ...(publicMedia[0] ? {thumbnailUrl: publicMedia[0].url} : {}),
+          },
           publishedAt: now, updatedAt: now, expiresAt: standaloneExpiresAt,
         }, {merge: false});
         transaction.create(reportRef.collection("statusHistory").doc(), {from: data.status, to: "approved", actorType: "admin", actorUidHash: actorHash(req.user!.uid), createdAt: now});

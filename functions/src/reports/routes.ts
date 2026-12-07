@@ -5,7 +5,10 @@ import * as crypto from "crypto";
 import {Express, NextFunction, Request, Response} from "express";
 import {loadReportingFeatureFlags} from "../runtimeConfig";
 import {encryptContact} from "./contact-encryption";
-import {CreateReportInput, OwnReportListItemDto} from "./contracts";
+import {isOfficialCaseSearchable} from "../search/official-cases";
+import {appendSupplement, canSupplement, isSupplementDraft, parseSupplement} from "./supplements";
+import {OwnReportListItemDto} from "./contracts";
+import {parseReportPersonInfo} from "./person-info";
 import {validateCreateReportInput} from "./report-validation";
 
 type AuthedRequest = Request & {user?: admin.auth.DecodedIdToken};
@@ -42,6 +45,7 @@ const toOwnListItem = (id: string, data: Record<string, any>): OwnReportListItem
   version: Number.isInteger(data.version) ? data.version : 0,
   createdAt: timestampIso(data.createdAt),
   updatedAt: timestampIso(data.updatedAt),
+  canSupplement: canSupplement(data.status) && !data.purgeAfter && !data.privacyPurgedAt,
   needsInformation: data.status === "needs_information",
   informationRequestMessage: data.status === "needs_information" ? String(data.ownerRequest?.message || "").slice(0, 500) : undefined,
 });
@@ -70,13 +74,6 @@ const verifyMediaDraft = async (
     return snapshot.exists && snapshot.id === mediaIds[index] && data?.ownerUid === ownerUid &&
       data?.draftId === draftId && data?.scanStatus === "normalized" && data?.exifStripped === true;
   });
-};
-
-const verifyCase = async (db: admin.firestore.Firestore, input: CreateReportInput): Promise<boolean> => {
-  if (!input.caseId) return input.reportType === "new_case_lead";
-  const snapshot = await db.collection("missingPersons").doc(input.caseId).get();
-  const data = snapshot.data();
-  return snapshot.exists && data?.source === "api" && data?.status === "active" && data?.seoVisible === true;
 };
 
 export const registerReportRoutesV2 = (app: Express, dependencies: ReportRouteDependencies): void => {
@@ -130,7 +127,7 @@ export const registerReportRoutesV2 = (app: Express, dependencies: ReportRouteDe
     if (!ownerUid) return res.status(401).json({success: false, error: "AUTH_REQUIRED"});
     const parsed = validateCreateReportInput(req.body);
     if ('error' in parsed) return res.status(400).json({success: false, error: parsed.error});
-    if (!await verifyCase(db, parsed.input)) return res.status(400).json({success: false, error: "CASE_NOT_ACTIVE"});
+    if (isSupplementDraft(parsed.input.clientRequestId)) return res.status(400).json({success: false, error: "INVALID_CLIENT_REQUEST_ID"});
     const mediaIds = parsed.input.mediaIds || [];
     if (mediaIds.length > 0) {
       const flags = await loadReportingFeatureFlags(db).catch(() => null);
@@ -159,6 +156,10 @@ export const registerReportRoutesV2 = (app: Express, dependencies: ReportRouteDe
       const outcome = await db.runTransaction(async (transaction) => {
         const existingKey = await transaction.get(keyRef);
         if (existingKey.exists) return existingKey.data() as {reportId: string; receiptNumber: string};
+        if (parsed.input.caseId) {
+          const linked = await transaction.get(db.collection("missingPersons").doc(parsed.input.caseId));
+          if (!isOfficialCaseSearchable(linked.data())) throw new Error("CASE_NOT_ACTIVE");
+        } else if (parsed.input.reportType !== "new_case_lead") throw new Error("CASE_NOT_ACTIVE");
         transaction.create(reportRef, {
           reportId: reportRef.id,
           receiptNumber,
@@ -168,6 +169,7 @@ export const registerReportRoutesV2 = (app: Express, dependencies: ReportRouteDe
           occurredAt: parsed.input.occurredAt,
           exactLocation: parsed.input.location,
           rawText: parsed.input.description,
+          ...(parsed.input.person ? {person: parsed.input.person} : {}),
           mediaIds,
           mediaDraftId: parsed.input.clientRequestId,
           consent: parsed.input.consent,
@@ -185,6 +187,7 @@ export const registerReportRoutesV2 = (app: Express, dependencies: ReportRouteDe
       });
       return res.status(201).json({success: true, ...outcome, displayStatus: "접수 완료", version: 1, nextActions: ["내 제보에서 처리 상태 확인", "추가 요청이 오면 보완 정보 제출"]});
     } catch (error: unknown) {
+      if (error instanceof Error && error.message === "CASE_NOT_ACTIVE") return res.status(400).json({success:false,error:"CASE_NOT_ACTIVE"});
       logger.error("V2 report create failed", {
         errorCode: typeof error === "object" && error && "code" in error ? String((error as {code?: unknown}).code) : "unknown",
         errorName: error instanceof Error ? error.name : "unknown",
@@ -211,40 +214,31 @@ export const registerReportRoutesV2 = (app: Express, dependencies: ReportRouteDe
     const data = snapshot.data();
     if (!snapshot.exists) return res.status(404).json({success: false, error: "REPORT_NOT_FOUND"});
     if (!ownerUid || data?.ownerUid !== ownerUid) return res.status(403).json({success: false, error: "REPORT_FORBIDDEN"});
-    return res.json({success: true, report: {...toOwnListItem(snapshot.id, data), description: String(data.rawText || "").slice(0, 2000), mediaCount: Array.isArray(data.mediaIds) ? data.mediaIds.length : 0}});
+    const supplements = await snapshot.ref.collection("additionalInformation").orderBy("createdAt","desc").get();
+    const additionalInformation = supplements.docs.map(doc => ({
+      message: String(doc.get("message") || "").slice(0,1000),
+      createdAt: timestampIso(doc.get("createdAt")),
+      mediaCount: Array.isArray(doc.get("mediaIds")) ? doc.get("mediaIds").length : 0,
+    }));
+    return res.json({success: true, report: {...toOwnListItem(snapshot.id, data), additionalInformation, description: String(data.rawText || "").slice(0, 2000), person: parseReportPersonInfo(data.person), mediaCount: Array.isArray(data.mediaIds) ? data.mediaIds.length : 0}});
   });
 
   app.post("/api/v2/reports/:reportId/additional-information", authenticate, flag, rateLimit, async (req: AuthedRequest, res: Response) => {
     const ownerUid = req.user?.uid;
-    const expectedVersion = Number(req.body?.expectedVersion);
-    const message = typeof req.body?.message === "string"
-      ? req.body.message.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 1000)
-      : "";
-    const containsSensitiveIdentifier = /(?:^|\D)\d{6}-?[1-4]\d{6}(?:\D|$)/.test(message);
-    const urlCount = (message.match(/https?:\/\/|www\./gi) || []).length;
-    if (!Number.isInteger(expectedVersion) || message.length < 10 || containsSensitiveIdentifier || urlCount > 2) return res.status(400).json({success: false, error: "INVALID_ADDITIONAL_INFORMATION"});
-    const reportRef = db.collection("sightingReports").doc(req.params.reportId);
+    if (!ownerUid) return res.status(401).json({success:false,error:"AUTH_REQUIRED"});
+    const input = parseSupplement(req.body);
+    if (!input) return res.status(400).json({success:false,error:"INVALID_ADDITIONAL_INFORMATION"});
     try {
-      await db.runTransaction(async (transaction) => {
-        const snapshot = await transaction.get(reportRef);
-        const data = snapshot.data();
-        if (!snapshot.exists) throw new Error("REPORT_NOT_FOUND");
-        if (!ownerUid || data?.ownerUid !== ownerUid) throw new Error("REPORT_FORBIDDEN");
-        if (data?.version !== expectedVersion) throw new Error("REVIEW_CONFLICT");
-        if (data?.status !== "needs_information") throw new Error("INVALID_STATUS_TRANSITION");
-        const now = Timestamp.now();
-        transaction.update(reportRef, {
-          status: "triage", version: expectedVersion + 1, updatedAt: now,
-          "ownerRequest.respondedAt": now, "ownerRequest.responsePendingReview": true,
-        });
-        transaction.create(reportRef.collection("additionalInformation").doc(), {message, ownerUidHash: crypto.createHash("sha256").update(ownerUid).digest("hex").slice(0, 24), createdAt: now});
-        transaction.create(reportRef.collection("statusHistory").doc(), {from: "needs_information", to: "triage", actorType: "user", createdAt: now});
-        transaction.create(reportRef.collection("moderationActions").doc(), {action: "additional_information_submitted", actorUidHash: crypto.createHash("sha256").update(ownerUid).digest("hex").slice(0, 24), createdAt: now});
-      });
-      return res.json({success: true, version: expectedVersion + 1, displayStatus: "검토 중"});
-    } catch (error: any) {
-      const status = error?.message === "REPORT_NOT_FOUND" ? 404 : error?.message === "REPORT_FORBIDDEN" ? 403 : error?.message === "REVIEW_CONFLICT" ? 409 : 422;
-      return res.status(status).json({success: false, error: error?.message || "ADDITIONAL_INFORMATION_FAILED"});
+      if (input.mediaIds.length && !(await loadReportingFeatureFlags(db)).reports_media_enabled) {
+        return res.status(422).json({success:false,error:"REPORT_MEDIA_DISABLED"});
+      }
+      const result = await appendSupplement(db,req.params.reportId,ownerUid,input);
+      return res.json({success:true,version:result.version,displayStatus:displayStatus(result.status)});
+    } catch (error:any) {
+      const errors = new Map([["REPORT_NOT_FOUND",404],["REPORT_FORBIDDEN",403],["REVIEW_CONFLICT",409],
+        ["INVALID_STATUS_TRANSITION",422],["REPORT_MEDIA_NOT_READY",422]]);
+      const status = errors.get(error?.message);
+      return res.status(status || 503).json({success:false,error:status ? error.message : "ADDITIONAL_INFORMATION_FAILED"});
     }
   });
 

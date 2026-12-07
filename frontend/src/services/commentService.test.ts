@@ -22,7 +22,7 @@ describe('comment submission reCAPTCHA contract', () => {
     });
   });
   it.each([
-    ['create', 'comment_create', () => createComment('test-person', { content: '테스트 문의 내용입니다', type: 'question', isAnonymous: false })],
+    ['create', 'comment_create', () => createComment('test-person', { content: '테스트 문의 내용입니다', kind: 'question', isAnonymous: false })],
     ['reply', 'comment_reply', () => createReply('test-comment', { content: '테스트 답글 내용입니다', isAnonymous: false })],
     ['report', 'comment_report', () => reportComment('test-comment', 'spam')],
     ['admin report', 'comment_report', () => reportCommentAsAdmin('test-comment', 'spam')],
@@ -34,7 +34,7 @@ describe('comment submission reCAPTCHA contract', () => {
   });
   it('never submits when token generation fails', async () => {
     executeRecaptcha.mockRejectedValueOnce(new Error('token unavailable'));
-    await expect(createComment('test-person', { content: '테스트 문의 내용입니다', type: 'question', isAnonymous: false })).rejects.toThrow('token unavailable');
+    await expect(createComment('test-person', { content: '테스트 문의 내용입니다', kind: 'question', isAnonymous: false })).rejects.toThrow('token unavailable');
     expect(fetch).not.toHaveBeenCalled();
   });
 });

@@ -1,3 +1,4 @@
+import '../styles/components/report-dialog.css';
 import React, { useState, useEffect, useRef } from 'react';
 import { useEmergencyStore } from '../stores/emergencyStore';
 import { MissingPersonType } from '../types';
@@ -203,44 +204,19 @@ const LocationSearchModal: React.FC<LocationSearchModalProps> = ({ isOpen, onClo
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(0, 0, 0, 0.6)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 3000,
-        padding: '20px'
-      }}
+      className="c-report-surface-1a4d140a"
       onClick={onClose}
     >
       <div
-        style={{
-          backgroundColor: 'white',
-          borderRadius: '12px',
-          padding: '20px',
-          maxWidth: '520px',
-          width: '100%',
-          maxHeight: '80vh',
-          boxShadow: '0 12px 32px rgba(0,0,0,0.25)',
-          display: 'flex',
-          flexDirection: 'column'
-        }}
+        className="c-report-surface-8326c06a"
         onClick={(event) => event.stopPropagation()}
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-          <h3 style={{ margin: 0, fontSize: '18px', color: '#2c3e50' }}>실종 위치 검색</h3>
+        <div className="c-report-surface-fb288fc5" >
+          <h3 className="c-report-surface-4916223b" >실종 위치 검색</h3>
           <button
             type="button"
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '22px',
-              color: '#95a5a6',
-              cursor: 'pointer'
-            }}
+            className="c-report-surface-e5408946"
           >
             ×
           </button>
@@ -253,44 +229,28 @@ const LocationSearchModal: React.FC<LocationSearchModalProps> = ({ isOpen, onClo
           onChange={(event) => setQuery(event.target.value)}
           placeholder="예: 서울특별시 중구 명동길 123"
           disabled={!servicesReady}
-          style={{
-            width: '100%',
-            padding: '10px',
-            borderRadius: '6px',
-            border: '1px solid #ddd',
-            fontSize: '14px',
-            marginBottom: '10px',
-            backgroundColor: servicesReady ? 'white' : '#f1f3f5',
-            color: servicesReady ? '#2c3e50' : '#95a5a6'
-          }}
+          className="c-report-surface-d00d37b1" style={{backgroundColor: servicesReady ? 'white' : '#f1f3f5', color: servicesReady ? '#2c3e50' : '#95a5a6'}}
         />
 
-        <div style={{ fontSize: '12px', color: '#7f8c8d', marginBottom: '12px' }}>
+        <div className="c-report-surface-dc2d76bd" >
           {servicesReady
             ? '검색어를 입력하면 하단에 자동완성 목록이 표시됩니다. 주소를 선택하면 지도 좌표가 자동으로 등록됩니다.'
             : '주소 검색 서비스를 준비 중입니다...'}
         </div>
 
         <div
-          style={{
-            flex: 1,
-            overflowY: 'auto',
-            border: '1px solid #e9ecef',
-            borderRadius: '8px',
-            padding: '8px',
-            backgroundColor: '#fbfbfb'
-          }}
+          className="c-report-surface-9e0bad9b"
         >
           {loading && (
-            <div style={{ fontSize: '13px', color: '#7f8c8d', padding: '8px' }}>검색 중...</div>
+            <div className="c-report-surface-d620c0f7" >검색 중...</div>
           )}
 
           {!loading && predictions.length === 0 && query.trim() && !errorMessage && (
-            <div style={{ fontSize: '13px', color: '#7f8c8d', padding: '8px' }}>검색 결과가 없습니다.</div>
+            <div className="c-report-surface-d620c0f7" >검색 결과가 없습니다.</div>
           )}
 
           {errorMessage && (
-            <div style={{ fontSize: '13px', color: '#e74c3c', padding: '8px' }}>{errorMessage}</div>
+            <div className="c-report-surface-497343ec" >{errorMessage}</div>
           )}
 
           {predictions.map((prediction) => (
@@ -298,37 +258,19 @@ const LocationSearchModal: React.FC<LocationSearchModalProps> = ({ isOpen, onClo
               key={prediction.place_id}
               type="button"
               onClick={() => handleSelectPrediction(prediction)}
-              style={{
-                width: '100%',
-                textAlign: 'left',
-                padding: '10px',
-                border: 'none',
-                backgroundColor: 'white',
-                borderRadius: '6px',
-                marginBottom: '6px',
-                cursor: 'pointer',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.08)'
-              }}
+              className="c-report-surface-b3b77a92"
             >
-              <div style={{ fontSize: '14px', color: '#2c3e50', marginBottom: '4px' }}>{prediction.structured_formatting.main_text}</div>
-              <div style={{ fontSize: '12px', color: '#7f8c8d' }}>{prediction.structured_formatting.secondary_text || prediction.description}</div>
+              <div className="c-report-surface-709273dd" >{prediction.structured_formatting.main_text}</div>
+              <div className="c-report-surface-7518515b" >{prediction.structured_formatting.secondary_text || prediction.description}</div>
             </button>
           ))}
         </div>
 
-        <div style={{ marginTop: '12px', display: 'flex', justifyContent: 'flex-end' }}>
+        <div className="c-report-surface-621be989" >
           <button
             type="button"
             onClick={onClose}
-            style={{
-              padding: '10px 18px',
-              borderRadius: '6px',
-              border: '1px solid #ddd',
-              backgroundColor: 'white',
-              color: '#333',
-              fontSize: '14px',
-              cursor: 'pointer'
-            }}
+            className="c-report-surface-06ddb5e0"
           >
             닫기
           </button>
@@ -540,30 +482,14 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
         onClick={isPage ? undefined : onClose}
       >
         <div
-          style={{
-            backgroundColor: 'white',
-            borderRadius: isPage ? '16px' : '12px',
-            padding: isPage ? '24px' : '30px',
-            maxWidth: isPage ? 'none' : '600px',
-            width: '100%',
-            maxHeight: isPage ? undefined : '90vh',
-            overflowY: isPage ? undefined : 'auto',
-            boxShadow: isPage ? '0 1px 3px rgba(15,23,42,0.08)' : '0 10px 40px rgba(0,0,0,0.3)',
-            border: isPage ? '1px solid #e2e8f0' : undefined
-          }}
+          className="c-report-surface-21f9ae57" style={{ padding: isPage ? '24px' : '30px', maxWidth: isPage ? 'none' : '600px', maxHeight: isPage ? undefined : '90vh', overflowY: isPage ? undefined : 'auto',  border: isPage ? '1px solid #e2e8f0' : undefined}}
           onClick={(e) => e.stopPropagation()}
         >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-          <h2 style={{ margin: 0, fontSize: '24px', color: '#2c3e50' }}>실종자 제보</h2>
+        <div className="c-report-surface-8f530d8b" >
+          <h2 className="c-report-surface-45d46fd0" >실종자 제보</h2>
           <button
             onClick={onClose}
-            style={{
-              background: 'none',
-              border: 'none',
-              fontSize: '28px',
-              cursor: 'pointer',
-              color: '#95a5a6'
-            }}
+            className="c-report-surface-2e6974c0"
           >
             ×
           </button>
@@ -571,12 +497,12 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
 
         <form onSubmit={handleSubmit}>
           {/* 실종자 기본 정보 */}
-          <div style={{ marginBottom: '20px' }}>
-            <h3 style={{ fontSize: '16px', marginBottom: '15px', color: '#34495e' }}>실종자 정보</h3>
+          <div className="c-report-surface-62149a6c" >
+            <h3 className="c-report-surface-25db98ad" >실종자 정보</h3>
 
-            <div style={{ marginBottom: '15px' }}>
-              <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>
-                이름 <span style={{ color: '#e74c3c' }}>*</span>
+            <div className="c-report-surface-47e3b7d2" >
+              <label className="c-report-surface-4ebd6ae8" >
+                이름 <span className="c-report-surface-28191cb9" >*</span>
               </label>
               <input
                 type="text"
@@ -584,20 +510,14 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
                 value={formData.name}
                 onChange={handleChange}
                 required
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  borderRadius: '6px',
-                  border: '1px solid #ddd',
-                  fontSize: '14px'
-                }}
+                className="c-report-surface-265b3cd3"
               />
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '15px', marginBottom: '15px' }}>
+            <div className="c-report-surface-7047bc0e" >
               <div>
-                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>
-                  나이 <span style={{ color: '#e74c3c' }}>*</span>
+                <label className="c-report-surface-4ebd6ae8" >
+                  나이 <span className="c-report-surface-28191cb9" >*</span>
                 </label>
                 <input
                   type="number"
@@ -607,31 +527,19 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
                   required
                   min="0"
                   max="120"
-                  style={{
-                    width: '100%',
-                    padding: '10px',
-                    borderRadius: '6px',
-                    border: '1px solid #ddd',
-                    fontSize: '14px'
-                  }}
+                  className="c-report-surface-265b3cd3"
                 />
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>
+                <label className="c-report-surface-4ebd6ae8" >
                   성별
                 </label>
                 <select
                   name="gender"
                   value={formData.gender}
                   onChange={handleChange}
-                  style={{
-                    width: '100%',
-                    padding: '10px',
-                    borderRadius: '6px',
-                    border: '1px solid #ddd',
-                    fontSize: '14px'
-                  }}
+                  className="c-report-surface-265b3cd3"
                 >
                   <option value="M">남성</option>
                   <option value="F">여성</option>
@@ -639,21 +547,15 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
               </div>
             </div>
 
-            <div style={{ marginBottom: '15px' }}>
-              <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>
+            <div className="c-report-surface-47e3b7d2" >
+              <label className="c-report-surface-4ebd6ae8" >
                 유형
               </label>
               <select
                 name="type"
                 value={formData.type}
                 onChange={handleChange}
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  borderRadius: '6px',
-                  border: '1px solid #ddd',
-                  fontSize: '14px'
-                }}
+                className="c-report-surface-265b3cd3"
               >
                 <option value="missing_child">실종 아동</option>
                 <option value="runaway">가출인</option>
@@ -666,47 +568,30 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
           </div>
 
           {/* 실종 위치 */}
-          <div style={{ marginBottom: '20px' }}>
-            <h3 style={{ fontSize: '16px', marginBottom: '15px', color: '#34495e' }}>실종 위치</h3>
+          <div className="c-report-surface-62149a6c" >
+            <h3 className="c-report-surface-25db98ad" >실종 위치</h3>
 
-            <div style={{ marginBottom: '15px' }}>
-              <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>
-                실종 위치 검색 <span style={{ color: '#e74c3c' }}>*</span>
+            <div className="c-report-surface-47e3b7d2" >
+              <label className="c-report-surface-4ebd6ae8" >
+                실종 위치 검색 <span className="c-report-surface-28191cb9" >*</span>
               </label>
               <button
                 type="button"
                 onClick={handleOpenLocationModal}
-                style={{
-                  width: '100%',
-                  padding: '10px',
-                  borderRadius: '6px',
-                  border: '1px solid #ddd',
-                  fontSize: '14px',
-                  textAlign: 'left',
-                  backgroundColor: 'white',
-                  cursor: 'pointer'
-                }}
+                className="c-report-surface-a9e8ecbe"
               >
                 {address ? (
-                  <span style={{ color: '#2c3e50' }}>{address}</span>
+                  <span className="c-report-surface-9e9a6d64" >{address}</span>
                 ) : (
-                  <span style={{ color: '#95a5a6' }}>주소를 검색하여 선택해주세요</span>
+                  <span className="c-report-surface-5f0b0fa3" >주소를 검색하여 선택해주세요</span>
                 )}
               </button>
-              <p style={{ marginTop: '6px', fontSize: '12px', color: '#7f8c8d', lineHeight: 1.5 }}>
+              <p className="c-report-surface-5bdb80dd" >
                 버튼을 클릭해 주소를 검색하면 자동완성 목록이 표시됩니다. 선택한 위치의 좌표가 자동으로 저장됩니다.
               </p>
               {latitude !== null && longitude !== null && (
                 <div
-                  style={{
-                    marginTop: '8px',
-                    fontSize: '12px',
-                    color: '#2c3e50',
-                    backgroundColor: '#f8f9fa',
-                    borderRadius: '6px',
-                    padding: '8px',
-                    border: '1px solid #e9ecef'
-                  }}
+                  className="c-report-surface-f15ab2ab"
                 >
                   선택된 좌표: {latitude.toFixed(6)}, {longitude.toFixed(6)}
                 </div>
@@ -715,8 +600,8 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
           </div>
 
           {/* 신체 특징 */}
-          <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>
+          <div className="c-report-surface-62149a6c" >
+            <label className="c-report-surface-4ebd6ae8" >
               신체 특징 / 착용 의상
             </label>
             <textarea
@@ -725,20 +610,13 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
               onChange={handleChange}
               rows={3}
               placeholder="예: 키 150cm, 검은색 패딩, 청바지 착용"
-              style={{
-                width: '100%',
-                padding: '10px',
-                borderRadius: '6px',
-                border: '1px solid #ddd',
-                fontSize: '14px',
-                resize: 'vertical'
-              }}
+              className="c-report-surface-ed2e14ba"
             />
           </div>
 
           {/* 사진 URL */}
-          <div style={{ marginBottom: '20px' }}>
-            <label style={{ display: 'block', marginBottom: '5px', fontWeight: 'bold', fontSize: '14px' }}>
+          <div className="c-report-surface-62149a6c" >
+            <label className="c-report-surface-4ebd6ae8" >
               사진 URL (선택사항)
             </label>
             <input
@@ -747,53 +625,30 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
               value={formData.photo}
               onChange={handleChange}
               placeholder="https://example.com/photo.jpg"
-              style={{
-                width: '100%',
-                padding: '10px',
-                borderRadius: '6px',
-                border: '1px solid #ddd',
-                fontSize: '14px'
-              }}
+              className="c-report-surface-265b3cd3"
             />
           </div>
 
           {/* 보안 안내 */}
-          <div style={{
-            marginBottom: '20px',
-            padding: '12px',
-            backgroundColor: '#f8f9fa',
-            borderRadius: '6px',
-            border: '1px solid #e9ecef'
-          }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-              <span style={{ fontSize: '18px' }}>🔒</span>
-              <span style={{ fontSize: '13px', fontWeight: 'bold', color: '#495057' }}>보안 안내</span>
+          <div className="c-report-surface-e50edba3" >
+            <div className="c-report-surface-e20c1451" >
+              <span className="c-report-surface-ebd2c730" >🔒</span>
+              <span className="c-report-surface-3e4d161c" >보안 안내</span>
             </div>
-            <ul style={{
-              margin: '0',
-              paddingLeft: '20px',
-              fontSize: '12px',
-              color: '#6c757d',
-              lineHeight: '1.6'
-            }}>
+            <ul className="c-report-surface-d96557cf" >
               <li>전화번호 SMS 인증이 완료되어야 제보가 가능합니다</li>
               <li>reCAPTCHA로 자동입력이 방지됩니다</li>
               <li>제보 정보는 안전하게 암호화되어 저장됩니다</li>
               <li>허위 제보 시 법적 책임을 질 수 있습니다</li>
             </ul>
             {isRecaptchaReady && (
-              <div style={{
-                marginTop: '8px',
-                fontSize: '11px',
-                color: '#6c757d',
-                fontStyle: 'italic'
-              }}>
+              <div className="c-report-surface-338529ec" >
                 이 사이트는 reCAPTCHA로 보호되며 Google{' '}
-                <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" style={{ color: '#007bff' }}>
+                <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="c-report-surface-1e274ed0" >
                   개인정보 보호정책
                 </a>
                 {' '}및{' '}
-                <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" style={{ color: '#007bff' }}>
+                <a href="https://policies.google.com/terms" target="_blank" rel="noopener noreferrer" className="c-report-surface-1e274ed0" >
                   서비스 약관
                 </a>
                 이 적용됩니다.
@@ -802,39 +657,18 @@ export default function ReportModal({ isOpen, onClose, isPage = false }: Props) 
           </div>
 
           {/* 제출 버튼 */}
-          <div style={{ display: 'flex', gap: '10px' }}>
+          <div className="c-report-surface-d1956ddc" >
             <button
               type="button"
               onClick={onClose}
-              style={{
-                flex: 1,
-                padding: '12px',
-                borderRadius: '6px',
-                border: '1px solid #ddd',
-                backgroundColor: 'white',
-                color: '#333',
-                fontSize: '16px',
-                fontWeight: 'bold',
-                cursor: 'pointer'
-              }}
+              className="c-report-surface-02b36812"
             >
               취소
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              style={{
-                flex: 1,
-                padding: '12px',
-                borderRadius: '6px',
-                border: 'none',
-                backgroundColor: isSubmitting ? '#95a5a6' : '#e74c3c',
-                color: 'white',
-                fontSize: '16px',
-                fontWeight: 'bold',
-                cursor: isSubmitting ? 'not-allowed' : 'pointer',
-                opacity: isSubmitting ? 0.6 : 1
-              }}
+              className="c-report-surface-70755373" style={{backgroundColor: isSubmitting ? '#95a5a6' : '#e74c3c', cursor: isSubmitting ? 'not-allowed' : 'pointer', opacity: isSubmitting ? 0.6 : 1}}
             >
               {isSubmitting ? '제보 중...' : '제보하기'}
             </button>

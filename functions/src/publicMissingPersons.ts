@@ -1,3 +1,4 @@
+import {photoPath, publicCase} from "./publicEligibility";
 const SAFE182_SOURCE_ID = "safe182_missing_persons";
 const SAFE182_OFFICIAL_URL = "https://www.safe182.go.kr/";
 
@@ -8,8 +9,7 @@ const publicScalarFields = [
   "updatedAt", "commentCount", "commentStats", "viewCount", "viewStats", "schemaVersion",
 ] as const;
 
-export const isPublicOfficialMissingPerson = (data: Record<string, any>): boolean =>
-  data.source === "api" && data.status === "active" && data.seoVisible !== false;
+export const isPublicOfficialMissingPerson = publicCase;
 
 export const projectPublicMissingPerson = (
   documentId: string,
@@ -29,7 +29,8 @@ export const projectPublicMissingPerson = (
       address: data.location.address,
     };
   }
-  if (Array.isArray(data.photos)) projected.photos = data.photos.slice(0, 5);
+  projected.photo = photoPath(documentId, data);
+  projected.photos = projected.photo ? [projected.photo] : [];
 
   const sourceTrace = data.sourceTrace && typeof data.sourceTrace === "object" ? data.sourceTrace : {};
   projected.sourceTrace = {

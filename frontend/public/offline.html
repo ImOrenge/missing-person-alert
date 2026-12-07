@@ -133,27 +133,22 @@
   <body>
     <header>
       <h1><span>🚨</span>오프라인 안내</h1>
-      <p>네트워크 연결이 없어도 최근에 확인한 핵심 정보를 계속 볼 수 있습니다.</p>
+      <p>연결을 복구한 뒤 최신 공개 수색 정보를 확인하세요.</p>
     </header>
 
     <article class="card">
       <div class="badge">필수 연락처</div>
       <ul>
-        <li>비상 신고 112</li>
-        <li>실종자 제보·상담 182</li>
-        <li>관제 센터: 02-1234-5678</li>
+        <li><a href="tel:112">긴급 신고 112</a></li>
+        <li><a href="tel:182">실종 관련 상담 182</a></li>
+
       </ul>
-      <p>긴급한 상황에서는 즉시 112 또는 182로 연락해주세요.</p>
+      <p>긴급한 상황에서는 즉시 112로 연락해 주세요.</p>
     </article>
 
     <article class="card">
-      <div class="badge">최근 실종자 요약</div>
-      <p>마지막 동기화 시점에 저장된 실종자 요약입니다.</p>
-      <ul id="offline-missing-list" class="offline-list"></ul>
-      <div id="offline-missing-empty" style="color: var(--muted); margin-top: 12px; display: none;">
-        아직 오프라인에서 사용할 요약이 없습니다. 인터넷에 연결된 상태에서 한 번 이상 목록을 열어주세요.
-      </div>
-      <div id="offline-missing-updated" class="timestamp"></div>
+      <div class="badge">실종자 공개 정보</div>
+      <p>오프라인에서는 수색 종료 여부를 확인할 수 없어 이전 명단과 사진을 표시하지 않습니다.</p>
     </article>
 
     <article class="card">
@@ -175,64 +170,15 @@
     </article>
 
     <footer>
-      <span>오프라인 데이터는 기기에 안전하게 저장되며, 다음 온라인 접속 시 자동으로 최신 정보로 갱신됩니다.</span>
+      <span>저장된 공지는 최신 내용과 다를 수 있습니다.</span>
       <span>마지막으로, 네트워크가 복구되면 새로고침하여 모든 기능을 다시 이용하세요.</span>
     </footer>
 
     <script>
       (function () {
-        const missingList = document.getElementById('offline-missing-list');
-        const missingEmpty = document.getElementById('offline-missing-empty');
-        const missingUpdated = document.getElementById('offline-missing-updated');
+        try { localStorage.removeItem('mp-offline-missing-persons'); } catch {}
         const announcementList = document.getElementById('offline-announcement-list');
         const announcementEmpty = document.getElementById('offline-announcement-empty');
-
-        const statusLabel = (status) => {
-          switch (status) {
-            case 'active':
-              return '수색중';
-            case 'found':
-              return '발견 완료';
-            case 'investigating':
-              return '조사중';
-            default:
-              return '정보 없음';
-          }
-        };
-
-        const renderMissing = () => {
-          try {
-            const raw = localStorage.getItem('mp-offline-missing-persons');
-            if (!raw) {
-              missingEmpty.style.display = 'block';
-              return;
-            }
-            const parsed = JSON.parse(raw);
-            const persons = Array.isArray(parsed?.data) ? parsed.data : [];
-            if (persons.length === 0) {
-              missingEmpty.style.display = 'block';
-              return;
-            }
-            const limit = Math.min(persons.length, 12);
-            for (let i = 0; i < limit; i++) {
-              const person = persons[i];
-              const item = document.createElement('li');
-              item.className = 'offline-item';
-              item.innerHTML = '<strong>' + (person.name || '이름 미상') + '</strong>' +
-                '<div>' + (person.address || '위치 정보 없음') + '</div>' +
-                (person.missingDate ? '<div>실종: ' + person.missingDate + '</div>' : '') +
-                (person.status ? '<div>상태: ' + statusLabel(person.status) + '</div>' : '');
-              missingList.appendChild(item);
-            }
-            if (parsed?.updatedAt) {
-              const date = new Date(parsed.updatedAt);
-              missingUpdated.textContent = '마지막 동기화: ' + date.toLocaleString('ko-KR');
-            }
-          } catch (error) {
-            missingEmpty.style.display = 'block';
-            console.warn('오프라인 실종자 목록을 불러오지 못했습니다.', error);
-          }
-        };
 
         const renderAnnouncements = () => {
           try {
@@ -250,8 +196,11 @@
             announcements.slice(0, 8).forEach((announcement) => {
               const item = document.createElement('li');
               item.className = 'offline-item';
-              item.innerHTML = '<strong>' + (announcement.title || '공지') + '</strong>' +
-                '<div>' + (announcement.text || '') + '</div>';
+              const title = document.createElement('strong');
+              title.textContent = announcement.title || '공지';
+              const body = document.createElement('div');
+              body.textContent = announcement.text || '';
+              item.append(title, body);
               announcementList.appendChild(item);
             });
           } catch (error) {
@@ -260,7 +209,6 @@
           }
         };
 
-        renderMissing();
         renderAnnouncements();
       })();
     </script>

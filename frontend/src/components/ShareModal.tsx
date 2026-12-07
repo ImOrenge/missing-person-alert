@@ -1,12 +1,11 @@
+import { trackConversion } from '../services/conversions';
+import { useDialogFocus } from '../hooks/useDialogFocus';
+import {recordShare} from '../services/shareHistory';
 import React, { useMemo, useState } from 'react';
 import { MissingPerson } from '../types';
 import {
   SNSType,
-  getShareText,
-  generateShareUrls,
-  generateWebShareData,
-  getMissingPersonShareUrl,
-  shareWithImage
+  getMissingPersonShareUrl
 } from '../utils/shareUtils';
 import { logPublicImpactEvent } from '../services/analyticsService';
 import { buildCaseImpactContext, PUBLIC_IMPACT_EVENT_NAMES, type ShareChannel } from '../services/analytics/events';
@@ -89,53 +88,44 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
     });
   };
 
+  const dialogRef = useDialogFocus(isOpen, onClose);
   if (!isOpen) return null;
+  const url=getMissingPersonShareUrl(person.id);
+  const message='공개 수색 정보에 관심을 부탁드립니다. 링크에서 최신 정보를 확인하고, 공개가 끝나면 게시물을 삭제해 주세요.';
 
   // SNS 선택 시 미리보기 텍스트 생성
   const handleSelectSNS = (sns: SNSType) => {
     setSelectedSNS(sns);
-    const text = `${getShareText(sns, { person })}\n\n${getMissingPersonShareUrl(person.id)}`;
+    const text = message+'\n\n'+url;
     setPreviewText(text);
     setCopied(false);
   };
 
-  // 클립보드 복사 (텍스트 + 이미지)
+  // Keep personal details behind the revocable link. Static images use the flyer policy.
   const handleCopy = async () => {
     try {
-      if (primaryPhoto) {
-        // 이미지가 있으면 텍스트와 함께 공유
-        await shareWithImage(previewText, primaryPhoto, person.name);
-        setCopied(true);
-      } else {
-        // 텍스트만 복사
-        await navigator.clipboard.writeText(previewText);
-        setCopied(true);
-      }
+      await navigator.clipboard.writeText(previewText);
+      setCopied(true);
+      trackConversion('missing_share');
+      recordShare(person.id,'copy');
       setTimeout(() => setCopied(false), 2000);
     } catch (error) {
-      console.error('복사 실패:', error);
-      // 폴백: 텍스트만 복사
-      try {
-        await navigator.clipboard.writeText(previewText);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      } catch {
-        alert('복사에 실패했습니다.');
-      }
+      alert('복사에 실패했습니다. 미리보기의 링크를 직접 복사해 주세요.');
     }
   };
 
   // 직접 공유 (URL 기반)
   const handleDirectShare = async (sns: SNSType) => {
-    const urls = generateShareUrls({ person });
+    const urls = {facebook:'https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(url),
+      twitter:'https://twitter.com/intent/tweet?text='+encodeURIComponent(message)+'&url='+encodeURIComponent(url)};
     trackShareClick(sns === 'kakao' ? 'kakao' : 'other');
 
     switch (sns) {
       case 'facebook':
-        window.open(urls.facebook, '_blank', 'width=600,height=400');
+        if (window.open(urls.facebook, '_blank', 'width=600,height=400')) { trackConversion('missing_share'); recordShare(person.id,'facebook'); }
         break;
       case 'x':
-        window.open(urls.twitter, '_blank', 'width=600,height=400');
+        if (window.open(urls.twitter, '_blank', 'width=600,height=400')) { trackConversion('missing_share'); recordShare(person.id,'x'); }
         break;
       case 'kakao':
       case 'instagram':
@@ -151,8 +141,10 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
     if (typeof navigator !== 'undefined' && 'share' in navigator) {
       try {
         trackShareClick('native');
-        const shareData = generateWebShareData({ person });
+        const shareData = {title:'공개 수색 정보',text:message,url};
         await navigator.share(shareData);
+        trackConversion('missing_share');
+        recordShare(person.id,'native');
         onClose();
       } catch (error) {
         console.error('공유 실패:', error);
@@ -166,7 +158,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-t-3xl sm:rounded-2xl w-full sm:max-w-md max-h-[85vh] overflow-hidden"
+        ref={dialogRef} role="dialog" aria-modal="true" aria-label="실종자 정보 공유" tabIndex={-1} className="c-dialog bg-white w-full sm:max-w-md"
         onClick={(e) => e.stopPropagation()}
       >
         {/* 헤더 */}
@@ -174,7 +166,8 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
           <h2 className="text-lg font-bold text-gray-900">실종자 정보 공유</h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            aria-label="공유 창 닫기"
+            className="text-slate-500 hover:text-gray-600 transition-colors"
           >
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -189,7 +182,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
               <img
                 src={primaryPhoto}
                 alt={person.name}
-                className="w-14 h-14 rounded-lg object-cover"
+                className="w-14 h-14 rounded-sm object-cover"
                 onError={(e) => {
                   (e.target as HTMLImageElement).style.display = 'none';
                 }}
@@ -200,13 +193,18 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
               <p className="text-sm text-gray-600">
                 {person.age}세 · {person.gender === 'M' ? '남성' : person.gender === 'F' ? '여성' : '미상'}
               </p>
-              <p className="text-xs text-gray-500 mt-0.5">{person.location.address}</p>
+              <p className="text-sm text-gray-500 mt-0.5">{person.location.address}</p>
             </div>
           </div>
         </div>
 
         {/* 메인 콘텐츠 */}
         <div className="p-4 overflow-y-auto max-h-[calc(85vh-180px)]">
+          <nav aria-label="사건 관리" className="mb-4 flex flex-wrap gap-4 font-bold text-blue-800 underline">
+            <a href={'/flyer?personId='+encodeURIComponent(person.id)}>QR 전단지 만들기</a>
+            <a href={'/alerts?personId='+encodeURIComponent(person.id)}>관심 사건 설정</a>
+            <a href="/shares">이 기기의 공유 기록 관리</a>
+          </nav>
           {!selectedSNS ? (
             // SNS 선택 화면
             <div className="space-y-3">
@@ -214,7 +212,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
               {typeof navigator !== 'undefined' && 'share' in navigator && (
                 <button
                   onClick={handleWebShare}
-                  className="w-full p-3 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-xl hover:from-blue-600 hover:to-purple-700 transition-all flex items-center justify-center gap-2 font-medium"
+                  className="w-full p-3 bg-[var(--portal-navy-800)] text-white rounded-none hover:bg-[#104781] transition-all flex items-center justify-center gap-2 font-medium"
                 >
                   <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
@@ -223,7 +221,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
                 </button>
               )}
 
-              <div className="text-xs text-center text-gray-500 py-1">공유할 SNS를 선택하세요</div>
+              <div className="text-sm text-center text-gray-500 py-1">공유할 SNS를 선택하세요</div>
 
               {/* SNS 버튼 그리드 */}
               <div className="grid grid-cols-3 gap-2">
@@ -231,7 +229,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
                   <button
                     key={sns.id}
                     onClick={() => handleDirectShare(sns.id)}
-                    className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-gray-50 transition-all border border-gray-200"
+                    className="flex flex-col items-center gap-2 p-3 rounded-none hover:bg-gray-50 transition-all border border-gray-200"
                     style={{
                       backgroundColor: 'white',
                     }}
@@ -245,7 +243,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
                         className={`w-6 h-6 ${sns.id === 'kakao' ? 'text-black' : 'text-white'}`}
                       />
                     </div>
-                    <span className="text-xs font-medium text-gray-700">{sns.name}</span>
+                    <span className="text-sm font-medium text-gray-700">{sns.name}</span>
                   </button>
                 ))}
               </div>
@@ -264,22 +262,18 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
               </button>
 
               {/* 미리보기 텍스트 */}
-              <div className="bg-gray-50 border border-gray-200 rounded-xl p-3 max-h-64 overflow-y-auto">
+              <div className="bg-gray-50 border border-gray-200 rounded-none p-3 max-h-64 overflow-y-auto">
                 <pre className="whitespace-pre-wrap text-sm text-gray-800 font-sans leading-relaxed">
                   {previewText}
                 </pre>
               </div>
 
-              {primaryPhoto && (
-                <div className="text-xs text-gray-500 text-center">
-                  💡 이미지가 함께 복사됩니다
-                </div>
-              )}
+              <p className="text-sm text-gray-600">최신 상태를 확인할 수 있는 링크를 복사합니다. 게시용 이미지는 QR 전단지에서 만들 수 있습니다.</p>
 
               {/* 복사 버튼 */}
               <button
                 onClick={handleCopy}
-                className={`w-full py-3 rounded-xl font-medium transition-all ${
+                className={`w-full py-3 rounded-none font-medium transition-all ${
                   copied
                     ? 'bg-green-500 text-white'
                     : 'bg-blue-600 text-white hover:bg-blue-700'
@@ -288,7 +282,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ person, isOpen, onClose }) => {
                 {copied ? '✓ 복사 완료!' : '복사하기'}
               </button>
 
-              <p className="text-xs text-center text-gray-500">
+              <p className="text-sm text-center text-gray-500">
                 복사 후 {snsOptions.find(s => s.id === selectedSNS)?.name} 앱에 붙여넣기 하세요
               </p>
             </div>
