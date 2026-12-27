@@ -57,7 +57,6 @@ interface DashboardHomeProps {
   snapshotCapped: boolean;
   announcements: Announcement[];
   currentUser: User | null;
-  statsUpdatedLabel?: string;
   pushStatus: string;
   newsItems: NaverNewsItem[];
   newsLoading: boolean;

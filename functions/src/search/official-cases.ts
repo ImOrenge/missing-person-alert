@@ -1,38 +1,16 @@
-import {missingDay, validDay} from "../caseDates";
+import {validDay} from "../caseDates";
 export {missingDay} from "../caseDates";
-import {photoPath, publicCase} from "../publicEligibility";
 import type {Express} from "express";
-import type {Firestore, QueryDocumentSnapshot} from "firebase-admin/firestore";
-import {getPublicRegion, getPublicSubRegionName} from "../missingPersonSeo";
+import type {Firestore} from "firebase-admin/firestore";
+import {getPublicRegion} from "../missingPersonSeo";
+import {getPublicSnapshot} from "../publicSnapshot";
 import {normalizeKoreanSearchText} from "./normalize-korean";
-import {accessoryKeys, appearance, colorKeys} from "./appearance";
-import {prepareCaseFields, prepareCaseQuery, provinceSlug, scorePreparedCase} from "./case-match";
-import {revisionCache} from "../revisionCache";
+import {accessoryKeys, colorKeys} from "./appearance";
+import {prepareCaseQuery, provinceSlug, scorePreparedCase} from "./case-match";
+import {finderFields, projectFinder, safeId, type Row} from "./finder-projection";
+export {isOfficialCaseSearchable, projectFinder, type Row} from "./finder-projection";
 
 type Data = Record<string, any>;
-const safeId = /^[A-Za-z0-9_-]{1,200}$/;
-const fields = [
-  "source",
-  "status",
-  "seoVisible",
-  "visibility",
-  "name",
-  "age",
-  "currentAge",
-  "gender",
-  "photo",
-  "missingDate",
-  "sourceTrace.firstIngestedAt",
-  "location.address",
-  "address",
-  "clothes",
-  "description",
-  "bodyType",
-  "hairShape",
-  "hairColor",
-  "faceShape",
-];
-export const isOfficialCaseSearchable = publicCase;
 
 export function parseFinder(body: Data) {
   if (!body || typeof body !== "object" || Array.isArray(body)) return null;
@@ -97,50 +75,6 @@ export function parseFinder(body: Data) {
 }
 type Options = NonNullable<ReturnType<typeof parseFinder>>;
 
-const text = (input: unknown, limit = 2000) => (typeof input === "string" ? input.trim().slice(0, limit) : "");
-export function projectFinder(id: string, data: Data | undefined) {
-  if (!safeId.test(id) || !data || !isOfficialCaseSearchable(data)) return null;
-  const [prefix, ...district] = (text(data.location?.address) || text(data.address))
-    .replace(/^대한민국\s*/, "").split(/\s+/);
-  const province = getPublicRegion(provinceSlug(prefix) || "");
-  const sub = province && getPublicSubRegionName([province.name, ...district].join(" "), province);
-  const region = province
-    ? province.name + (sub && /^[가-힣]{1,10}[시군구]( [가-힣]{1,10}구)?$/.test(sub) ? " " + sub : "")
-    : "지역 미상";
-  const suppliedAge = data.currentAge ?? data.age;
-  const rawAge = /^\d{1,3}$/.test(text(suppliedAge)) ? Number(suppliedAge) : suppliedAge;
-  const age =
-    typeof rawAge === "number" && Number.isInteger(rawAge) && rawAge >= 0 && rawAge <= 125 ? rawAge : null;
-  const ageGroup = age === null ? "" : age < 13 ? "child" : age < 20 ? "teen" : age < 65 ? "adult" : "senior";
-  const gender = ["M", "F"].includes(data.gender) ? data.gender : "U";
-  const missingDate = missingDay(data.missingDate);
-  const name = text(data.name, 48) || "이름 미상";
-  const description = [text(data.clothes), text(data.description)].join("\n");
-  const hints = appearance(description);
-  const photoUrl = photoPath(id, data);
-  const item = {
-    id,
-    name,
-    region,
-    age,
-    gender,
-    missingDate,
-    photoUrl,
-    href: "/missing/" + id,
-    features: hints.features,
-  };
-  // No full street address, coordinates, contact or raw narrative in responses or address matching.
-  const search = prepareCaseFields({
-    name, region, regionSlug: province?.slug,
-    appearance: [description, ...hints.features, text(data.bodyType), text(data.hairShape), text(data.hairColor), text(data.faceShape)].join(" "),
-  });
-  const first = data.sourceTrace?.firstIngestedAt;
-  const timestamp = first?.toMillis?.() ?? (first instanceof Date ? first.getTime() : 0);
-  const firstIngested = Number.isFinite(timestamp) && timestamp > 0 ? timestamp : 0;
-  return {item, ageGroup, slug: province?.slug, search, hints, firstIngested};
-}
-export type Row = NonNullable<ReturnType<typeof projectFinder>>;
-
 export function scoreFinderQuery(row: Row, input: string | ReturnType<typeof prepareCaseQuery>) {
   const query = typeof input === "string" ? prepareCaseQuery(input) : input;
   // Reject contradictory known garment colours, e.g. black trousers paired
@@ -170,44 +104,14 @@ export function matchesFinder(row: Row, options: Options) {
   return finderScore(row, options) > 0;
 }
 
-async function loadIndex(db: Firestore) {
-  const rows = new Map<string, Row>();
-  const query = db
-    .collection("missingPersons")
-    .where("seoVisible", "==", true)
-    .select(...fields)
-    .orderBy("__name__")
-    .limit(400);
-  let last: QueryDocumentSnapshot | undefined;
-  while (true) {
-    const page = await (last ? query.startAfter(last) : query).get();
-    for (const doc of page.docs) {
-      const row = projectFinder(doc.id, doc.data());
-      if (row) rows.set(doc.id, row);
-    }
-    if (page.size < 400) return rows;
-    last = page.docs[page.size - 1];
-  }
-}
-
-const indexes = new WeakMap<Firestore, ReturnType<typeof revisionCache<Map<string, Row>>>>();
 export async function getFinderIndex(db: Firestore): Promise<Map<string, Row>> {
-  let cached = indexes.get(db);
-  if (!cached) {
-    cached = revisionCache(() => loadIndex(db));
-    indexes.set(db, cached);
-  }
-  const {value} = await cached(async () => {
-    const state = (await db.doc("syncMetadata/safe182MissingPersons").get()).data();
-    return [state?.lastChangedAt, state?.publicationChangedAt].map(t => t?.toMillis?.() ?? 0).join("/");
-  });
-  return value;
+  return (await getPublicSnapshot(db)).finder;
 }
 
 export function registerOfficialCaseFinder(app: Express, db: Firestore, sensitive: RegExp) {
   async function read(ids: string[]) {
     if (!ids.length) return [];
-    const docs = await db.getAll(...ids.map((id) => db.collection("missingPersons").doc(id)), {fieldMask: fields});
+    const docs = await db.getAll(...ids.map((id) => db.collection("missingPersons").doc(id)), {fieldMask: finderFields});
     return docs.map((doc) => projectFinder(doc.id, doc.data()));
   }
   // Only a province and optional public district are needed. No coordinates,

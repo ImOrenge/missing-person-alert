@@ -35,6 +35,10 @@ GitHub의 **Settings → Environments → production**에서 배포 브랜치를
 
 ## 장애 감지
 
+공개 사진은 API가 사건 상태와 공개 중단 여부를 변환 전후에 확인한 뒤 전송한다. 안전Dream 다운로드가 시간 초과 등 일시적인 오류로 실패하면 같은 서울 리전의 별도 함수 `officialPhotoSource`에 사건 ID를 전달해 한 번 더 시도한다. 성공한 경우 해당 API 인스턴스는 1분간 보조 경로를 우선 사용한다. 사진을 따로 저장하지 않는다. 보조 함수는 Hosting에서 연결하지 않으며 API 런타임 서비스 계정에 호출 권한을 부여한다. 프로젝트나 런타임 계정을 변경할 때는 `functions/src/officialPhotoSource.ts`의 프로젝트 번호, 호출 주소 및 권한을 함께 확인한다.
+
+정기 점검은 명단의 사진을 최대 3건까지 순서대로 요청해 캐시되지 않는 JPEG 응답을 확인한다. 모두 실패하면 API의 `Case photo unavailable` 처리 단계와 보조 함수 상태를 확인한다. 로그와 공개 CI 출력에는 사건 번호나 사진 주소를 남기지 않는다. 종결된 사건은 일반·공유 사진 경로 모두에서 410을 반환해야 한다.
+
 **Check public routes and sync**는 매시간 23분에 운영 URL을 읽기 전용으로 검사한다. GitHub 예약 실행은 지연될 수 있다. 즉시 재검사는 **Run workflow** 또는 의존성 설치 후 `node scripts/production-release.mjs monitor`로 실행한다. 기본 브랜치 기준의 제목을 비교하므로 배포 지연 시에도 차이가 보고될 수 있다.
 
 수집 지연·부분 수집·실패·확인 불가는 배포 검사에서는 경고로 기록하고 정기 검사에서는 실패로 표시한다. [공식 자료 장애 대응](official-sync-health.md), 관리자 동기화 화면과 Cloud Logging의 `official_sync_incident`, `official_sync_healthy`를 확인한다. GitHub Actions 실패 알림 수신은 운영자 계정의 알림 설정을 확인한다. 외부 메신저나 이메일 수신처는 별도로 등록하지 않는다.

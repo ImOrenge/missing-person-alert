@@ -2,7 +2,7 @@ import type {Express, Request, Response} from "express";
 import {randomBytes} from "node:crypto";
 import type {Firestore, QueryDocumentSnapshot} from "firebase-admin/firestore";
 import axios from "axios";
-import sharp from "sharp";
+import {fetchOfficialPhoto, openOfficialImage} from "../officialPhotoSource";
 import {
   base,
   candidate,
@@ -27,28 +27,6 @@ import {detailHtml} from "./detail";
 const unavailable = "현재 공개되지 않는 정보입니다.";
 const retry = "최신 공개 상태를 확인할 수 없습니다.";
 const metadataFields = ["source", "status", "seoVisible", "visibility", "missingDate", "location.address", "photo"];
-
-async function fetchOfficialPhoto(url: string) {
-  for (let attempt = 1; ; attempt++) {
-    try {
-      return await axios.get(url, {
-        responseType: "arraybuffer",
-        timeout: 6000,
-        signal: AbortSignal.timeout(6500),
-        maxRedirects: 0,
-        maxContentLength: 6 * 1024 * 1024,
-      });
-    } catch (error) {
-      const status = axios.isAxiosError(error) ? error.response?.status : undefined;
-      const code = axios.isAxiosError(error) ? error.code : undefined;
-      // Never log the upstream URL, case identifier or response body.
-      console.warn("Display photo fetch failed", {attempt, status, code});
-      const transient = status ? [502, 503, 504].includes(status) :
-        ["ECONNABORTED", "ETIMEDOUT", "ECONNRESET", "EAI_AGAIN", "ERR_CANCELED"].includes(code ?? "");
-      if (attempt >= 2 || !transient) throw error;
-    }
-  }
-}
 
 // Only ordering metadata is cached. Every release rereads the selected records,
 // their holds, the channel switch and the complete-source timestamp together.
@@ -228,9 +206,8 @@ export function registerDisplayRoutes(app: Express, db: Firestore) {
       }
       const url = officialPhoto(id, entry.data);
       if (!url || !current.photos) return gone();
-      const response = await fetchOfficialPhoto(url);
-      const image = sharp(response.data, {limitInputPixels: 20_000_000});
-      if (!["jpeg", "png", "webp"].includes((await image.metadata()).format || "")) return gone();
+      const image = await openOfficialImage(await fetchOfficialPhoto(url));
+      if (!image) return gone();
       const jpeg = await image.rotate().resize(960, 960, {fit: "inside", withoutEnlargement: true}).jpeg().toBuffer();
       const latest = await readLive(db, ch, [id]);
       if (

@@ -4,9 +4,12 @@ import {configuredSite} from "./searchConsole/google";
 import {enqueue as enqueueSearchConsole, jobPath, runJob as runSearchConsole} from "./searchConsole/service";
 export {prunePrivateMetrics} from "./privateMetricsRetention";
 import {registerWithdrawalAudit} from "./withdrawalAudit";
-import {revisionCache} from "./revisionCache";
+import {getPublicSnapshot} from "./publicSnapshot";
+import {createSummaryRefresh} from "./summaryRefresh";
 import {registerCasePhotos} from "./casePublication";
-import {completeBaseline, monitorSync, publicSyncHealth, registerSyncHealth, SYNC_PATH} from "./syncHealth";
+import {officialPhotoPrefix} from "./publicEligibility";
+export {officialPhotoSource} from "./officialPhotoSource";
+import {completeBaseline, monitorSync, registerSyncHealth, SYNC_PATH} from "./syncHealth";
 import {servePublicHome} from "./publicHome";
 import {recaptchaActionForRoute, verifyRecaptcha} from "./recaptcha";
 import {registerCommunityNews} from "./communityNews/routes";
@@ -112,7 +115,7 @@ import {registerPublicDataAdminRoutes} from "./publicDataAdminRoutes";
 import {registerDisplayRoutes} from "./display/routes";
 import {registerShareStatus} from "./share/status";
 import {registerBriefingRoutes} from "./briefing/routes";
-import {officialUpdateKind, uniqueOfficialRows} from "./officialSync";
+import {officialUpdateKind, planOfficialSync, readPendingOfficialCases, uniqueOfficialRows} from "./officialSync";
 import {registerDisplayAdmin} from "./displayAdmin";
 import {registerPublicDisasterRoutes} from "./disasters/routes";
 import {syncNepalFloodStatistics} from "./disasters/nepalFlood";
@@ -380,28 +383,7 @@ const recordSeoEvent = async (
   await batch.commit();
 };
 
-// Both surfaces use one revision and one scan. Never retain private source documents.
-const cachedPublication = revisionCache(async () => {
-  const snapshot = await db.collection("missingPersons").where("seoVisible", "==", true).get();
-  const visible = snapshot.docs.filter(doc => isSearchIndexableMissingPerson(doc.data()));
-  return {
-    persons: visible.map(doc => toPublicMissingPerson(doc.id, doc.data()))
-      .sort((a, b) => (b.missingDate || "").localeCompare(a.missingDate || "")),
-    api: visible.sort((a, b) => (b.get("updatedAt")?.toMillis?.() || 0) - (a.get("updatedAt")?.toMillis?.() || 0))
-      .map(doc => projectPublicMissingPerson(doc.id, doc.data())!),
-  };
-});
-
-const loadPublicSnapshot = async () => {
-  let state: FirebaseFirestore.DocumentData | undefined;
-  const {value, hit} = await cachedPublication(async () => {
-    state = (await db.doc(SYNC_PATH).get()).data();
-    return [state?.lastChangedAt, state?.publicationChangedAt].map(t => t?.toMillis?.() ?? 0).join("/");
-  });
-  const health = publicSyncHealth(state);
-  const checkedAt = health.completeAt ? new Date(health.completeAt) : null;
-  return {...value, hit, checkedAt, health};
-};
+const loadPublicSnapshot = () => getPublicSnapshot(db);
 const loadIndexablePersons = async () => (await loadPublicSnapshot()).persons;
 
 app.get("/", servePublicHome(loadPublicSnapshot));
@@ -1114,8 +1096,10 @@ const shouldRecalculateMissingPersonStats = (
   );
 };
 
-const aggregateMissingPersonSummary = async () => {
-  const snapshot = await db.collection(MISSING_PERSON_COLLECTION).get();
+const aggregateMissingPersonSummary = createSummaryRefresh(db, async () => {
+  const snapshot = await db.collection(MISSING_PERSON_COLLECTION)
+    .select("name", "status", "type", "gender", "location.address", "location.region", "missingDate", "updatedAt", "source")
+    .get();
 
   const totals = {
     total: snapshot.size,
@@ -1201,7 +1185,8 @@ const aggregateMissingPersonSummary = async () => {
   const regionArray = Object.entries(regionCounts).map(([region, count]) => ({region, count}));
   regionArray.sort((a, b) => b.count - a.count);
 
-  const summaryDoc = {
+  return {
+    sourceReadTime: snapshot.readTime,
     totals,
     statuses: statusArray,
     types: typeArray,
@@ -1211,17 +1196,14 @@ const aggregateMissingPersonSummary = async () => {
     generatedAt: timestamp.toDate().toISOString(),
     updatedAt: timestamp,
   };
-
-  await db.collection("stats").doc("summary").set(summaryDoc, {merge: false});
-  return summaryDoc;
-};
+});
 
 const serializeSummaryDocument = (data: FirebaseFirestore.DocumentData | null | undefined) => {
   if (!data) {
     return null;
   }
 
-  const {updatedAt, ...rest} = data;
+  const {updatedAt, sourceReadTime, ...rest} = data;
   let updatedAtIso: string | null = null;
   if (updatedAt instanceof Timestamp) {
     updatedAtIso = updatedAt.toDate().toISOString();
@@ -1254,7 +1236,7 @@ export const missingPersonSummaryUpdater = onDocumentWritten(
     }
 
     try {
-      await aggregateMissingPersonSummary();
+      await aggregateMissingPersonSummary(afterSnapshot?.exists ? afterSnapshot.updateTime : undefined);
     } catch (error: any) {
       logger.error("missingPersonSummaryUpdater 실패", error);
       throw error;
@@ -3515,53 +3497,46 @@ export const pollMissingPersonsAPI = onSchedule({
 
     // A failed or partial multi-batch import must never renew a previous display lease.
     await syncStateRef.set({...baseline, lastSnapshotComplete: false}, {merge: true});
+    const {pending, noLongerPublished} = await planOfficialSync(missingPersonsRef, transformedItems, sourceSnapshotComplete);
     let changedDocumentCount = 0;
     let createdDocumentCount = 0;
-    for (let offset = 0; offset < transformedItems.length; offset += 400) {
-      const items = transformedItems.slice(offset, offset + 400);
+    for (let offset = 0; offset < pending.length; offset += 400) {
+      const items = pending.slice(offset, offset + 400);
       const refs = items.map((item) => missingPersonsRef.doc(item.id));
-      const existingSnapshots = refs.length ? await db.getAll(...refs) : [];
-      const batch = db.batch();
-      let batchOperationCount = 0;
-      for (let index = 0; index < items.length; index++) {
-        const item = items[index];
-        const previous = existingSnapshots[index]?.data();
-        const change = officialUpdateKind(previous, item.contentFingerprint, sourceSnapshotComplete);
-        if (change === "unchanged") continue;
-        const restored = change === "restore";
-        if (!existingSnapshots[index]?.exists) createdDocumentCount += 1;
-        const previousSourceTrace = existingSnapshots[index]?.data()?.sourceTrace;
-        batch.set(refs[index], {
-          ...item,
-          // Preserve explicit restrictions across upstream edits.
-          visibility: {...item.visibility, ...previous?.visibility},
-          ...(restored ? {foundReason: FieldValue.delete(), removedFromSourceAt: FieldValue.delete()} :
-            previous ? {status: previous.status ?? item.status, seoVisible: previous.seoVisible ?? item.seoVisible} : {}),
-          sourceTrace: {
-            ...item.sourceTrace,
-            firstIngestedAt: previousSourceTrace?.firstIngestedAt || FieldValue.serverTimestamp(),
-            lastCheckedAt: FieldValue.serverTimestamp(),
-            sourceUpdatedAt: FieldValue.serverTimestamp(),
-          },
-          sync: {...item.sync, lastRunId: runId},
-          sourceLastSeenAt: FieldValue.serverTimestamp(),
-          updatedAt: FieldValue.serverTimestamp(),
-        }, {merge: true});
-        batchOperationCount += 1;
-      }
-      if (batchOperationCount > 0) {
-        batch.set(syncStateRef, {publicationChangedAt: FieldValue.serverTimestamp()}, {merge: true});
-        await batch.commit();
-        changedDocumentCount += batchOperationCount;
-      }
+      const counts = await db.runTransaction(async tx => {
+        const existingSnapshots = await readPendingOfficialCases(tx, refs);
+        let created = 0, changed = 0;
+        for (let index = 0; index < items.length; index++) {
+          const item = items[index];
+          const previous = existingSnapshots[index].data();
+          const change = officialUpdateKind(previous, item.contentFingerprint, sourceSnapshotComplete);
+          if (change === "unchanged") continue;
+          const restored = change === "restore";
+          if (!existingSnapshots[index].exists) created++;
+          tx.set(refs[index], {
+            ...item,
+            // Preserve explicit restrictions across upstream edits.
+            visibility: {...item.visibility, ...previous?.visibility},
+            ...(restored ? {foundReason: FieldValue.delete(), removedFromSourceAt: FieldValue.delete()} :
+              previous ? {status: previous.status ?? item.status, seoVisible: previous.seoVisible ?? item.seoVisible} : {}),
+            sourceTrace: {
+              ...item.sourceTrace,
+              firstIngestedAt: previous?.sourceTrace?.firstIngestedAt || FieldValue.serverTimestamp(),
+              lastCheckedAt: FieldValue.serverTimestamp(),
+              sourceUpdatedAt: FieldValue.serverTimestamp(),
+            },
+            sync: {...item.sync, lastRunId: runId},
+            sourceLastSeenAt: FieldValue.serverTimestamp(),
+            updatedAt: FieldValue.serverTimestamp(),
+          }, {merge: true});
+          changed++;
+        }
+        if (changed) tx.set(syncStateRef, {publicationChangedAt: FieldValue.serverTimestamp()}, {merge: true});
+        return {created, changed};
+      });
+      createdDocumentCount += counts.created;
+      changedDocumentCount += counts.changed;
     }
-
-    const previouslyVisible = sourceSnapshotComplete ?
-      await missingPersonsRef.where("seoVisible", "==", true).get() : null;
-    const noLongerPublished = previouslyVisible ? previouslyVisible.docs.filter((doc) => {
-      const data = doc.data();
-      return data.source === "api" && !currentIds.has(doc.id);
-    }) : [];
 
     if (!sourceSnapshotComplete) {
       logger.warn("안전드림 전체 페이지 수집이 확인되지 않아 기존 검색 노출 종료를 건너뜁니다", {
@@ -3573,13 +3548,14 @@ export const pollMissingPersonsAPI = onSchedule({
       const batch = db.batch();
       batch.set(syncStateRef, {publicationChangedAt: FieldValue.serverTimestamp()}, {merge: true});
       for (const doc of noLongerPublished.slice(offset, offset + 200)) {
+        // Do not overwrite a manual restriction made after the visibility scan.
         batch.update(doc.ref, {
           seoVisible: false,
           status: "found",
           foundReason: "official_source_removed",
           removedFromSourceAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
-        });
+        }, {lastUpdateTime: doc.updateTime});
         batch.set(doc.ref.collection("history").doc(runId), {
           type: "status_change",
           from: doc.data().status || "active",
@@ -3716,8 +3692,8 @@ function transformAPIData(apiData: any) {
   const location = getKoreanCityCoordinates(apiData.occrAdres || "주소 미상");
 
   // 사진 URL
-  const photo = apiData.tknphotolength !== "0" && apiData.msspsnIdntfccd ?
-    `https://www.safe182.go.kr/api/lcm/imgView.do?msspsnIdntfccd=${apiData.msspsnIdntfccd}` :
+  const photo = String(apiData.tknphotolength) !== "0" && apiData.msspsnIdntfccd ?
+    officialPhotoPrefix + id :
     null;
 
   const stableData = {

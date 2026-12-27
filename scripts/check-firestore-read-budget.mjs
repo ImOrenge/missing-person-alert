@@ -19,9 +19,11 @@ assert.match(apiHook, /REFRESH_INTERVAL_MS = 10 \* 60 \* 1000/);
 assert.match(apiService, /\/api\/safe182\/missing-persons/);
 assert.doesNotMatch(apiService, /missing-persons\?limit=/);
 
-assert.match(functionsIndex, /cachedPublication = revisionCache/);
-assert.match(functionsIndex, /where\("seoVisible", "==", true\)\.get\(\)/);
-assert.match(functionsIndex, /publicationChangedAt/);
+const snapshot = await read('functions/src/publicSnapshot.ts');
+assert.match(functionsIndex, /loadPublicSnapshot = \(\) => getPublicSnapshot\(db\)/);
+assert.match(snapshot, /revisionCache\(\(\) => loadPublication\(db\)\)/);
+assert.match(snapshot, /where\("seoVisible", "==", true\)/);
+assert.match(snapshot, /publicationChangedAt/);
 assert.match(functionsIndex, /totalCount: persons\.length,\s+capped: false/);
 assert.doesNotMatch(functionsIndex, /stale-while-revalidate=600/);
 const revisionCache = await read('functions/src/revisionCache.ts');
@@ -34,6 +36,9 @@ assert.match(functionsIndex, /shouldRefreshRegionStatistics\(\)/);
 assert.match(searchService, /getFinderIndex\(db\)/);
 assert.match(searchService, /liveSearchResults\(db, selected/);
 assert.match(searchService, /previous && previous.until > Date.now\(\)/);
-assert.match(await read('functions/src/search/official-cases.ts'), /revisionCache\(\(\) => loadIndex\(db\)\)/);
+const finder = await read('functions/src/search/official-cases.ts');
+assert.match(finder, /getPublicSnapshot\(db\)\)\.finder/);
+assert.doesNotMatch(finder, /where\("seoVisible"/);
+assert.match(finder, /const live = await read\(ids\)/);
 
 console.log('Firestore read-budget contracts passed');

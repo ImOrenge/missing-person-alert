@@ -199,18 +199,11 @@ export const toggleAnnouncementActive = async (id: string, active: boolean): Pro
   return updateAnnouncement(id, { active });
 };
 
-/**
- * 배너에 표시할 공지사항 조회
- */
-export const getBannerAnnouncements = async (): Promise<Announcement[]> => {
+// 배너와 팝업은 같은 활성 공지 목록을 한 번만 읽어 분류합니다.
+export const getPortalAnnouncements = async () => {
   const all = await getActiveAnnouncements();
-  return all.filter(a => a.displayType === 'banner' || a.displayType === 'both');
-};
-
-/**
- * 팝업으로 표시할 공지사항 조회
- */
-export const getPopupAnnouncements = async (): Promise<Announcement[]> => {
-  const all = await getActiveAnnouncements();
-  return all.filter(a => a.displayType === 'popup' || a.displayType === 'both');
+  return {
+    banners: all.filter(a => a.displayType === 'banner' || a.displayType === 'both'),
+    popups: all.filter(a => a.displayType === 'popup' || a.displayType === 'both')
+  };
 };

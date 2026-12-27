@@ -110,3 +110,24 @@ test('hourly checks detect a stalled watchdog even with fresh source data', asyn
     Response.json({status:'healthy',operational:false}) : mockFetch(url,options);
   await assert.rejects(smoke({request,monitor:true}),/watchdog/);
 });
+
+test('hourly checks detect image outages even when sync is healthy and skip individual bad originals', async () => {
+  let healthy = false, probes = 0;
+  const request = (url, options) => {
+    if (url.endsWith('?monitor=1')) return Response.json({status:'healthy', operational:true});
+    if (url.endsWith('/missing')) return new Response(['a','a','b','c','d'].map(id =>
+      '<img src="/api/public/case-photo/' + id + '?size=thumb">').join(''));
+    if (url.includes('/api/public/case-photo/')) {
+      probes++;
+      if (url.includes('/a?')) throw Error(url);
+      return new Response(healthy ? Uint8Array.from([255,216,1,255,217]) : '<html>error</html>',
+        {headers:{'content-type':'image/jpeg','cache-control':'private, no-store'}});
+    }
+    return mockFetch(url,options);
+  };
+  await assert.rejects(smoke({request, monitor:true}), /^Error: Public photo check failed/);
+  assert.equal(probes, 3);
+  healthy = true;
+  assert.equal(await smoke({request, monitor:true}), 'healthy');
+  assert.equal(probes, 5);
+});

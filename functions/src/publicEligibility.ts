@@ -1,5 +1,7 @@
+export const officialPhotoPrefix = "https://www.safe182.go.kr/api/lcm/imgView.do?msspsnIdntfccd=";
+
 export function officialPhoto(id: string, data: Record<string, any>) {
-  const expected = "https://www.safe182.go.kr/api/lcm/imgView.do?msspsnIdntfccd=" + id;
+  const expected = officialPhotoPrefix + id;
   return data.photo === expected && data.visibility?.photo !== false ? expected : null;
 }
 

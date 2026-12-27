@@ -36,7 +36,7 @@ export function useApiData() {
       invalidate();
       return;
     }
-    if (loadingRef.current) return;
+    if (document.hidden || loadingRef.current) return;
     loadingRef.current = true;
     const requestGeneration = generation.current;
 
@@ -66,26 +66,29 @@ export function useApiData() {
 
   useEffect(() => {
     mountedRef.current = true;
-    void loadPersons();
-
-    const intervalId = window.setInterval(() => void loadPersons(), REFRESH_INTERVAL_MS);
-    const handleVisibilityChange = () => {
-      if (
-        document.visibilityState === 'visible' &&
-        Date.now() - lastLoadedAtRef.current >= VISIBILITY_REFRESH_AGE_MS
-      ) {
-        void loadPersons();
-      }
+    let timer: number | undefined;
+    const poll = () => {
+      void loadPersons();
+      timer = window.setTimeout(poll, REFRESH_INTERVAL_MS);
     };
+    const syncPolling = () => {
+      window.clearTimeout(timer);
+      if (document.hidden) return;
+      const lastLoad = lastLoadedAtRef.current;
+      const age = Date.now() - lastLoad;
+      if (!lastLoad || age >= VISIBILITY_REFRESH_AGE_MS) poll();
+      else timer = window.setTimeout(poll, REFRESH_INTERVAL_MS - age);
+    };
+    syncPolling();
     const restore = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
       invalidate();
-      void loadPersons();
+      syncPolling();
     };
     window.addEventListener('pageshow', restore);
     window.addEventListener('offline', invalidate);
-    window.addEventListener('online', loadPersons);
-    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', syncPolling);
+    document.addEventListener('visibilitychange', syncPolling);
 
     return () => {
       mountedRef.current = false;
@@ -93,9 +96,9 @@ export function useApiData() {
       loadingRef.current = false;
       window.removeEventListener('pageshow', restore);
       window.removeEventListener('offline', invalidate);
-      window.removeEventListener('online', loadPersons);
-      window.clearInterval(intervalId);
-      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', syncPolling);
+      window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange', syncPolling);
     };
   }, [invalidate, loadPersons]);
 

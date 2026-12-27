@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getRegionMetadata, getRegionStats, type RegionStatsData } from '../services/regionStatsService';
 import type { RegionMetadataDocument, RegionStatSummary } from '../types/regionStats';
 
@@ -89,10 +89,13 @@ export const useRegionStatsData = (isOpen: boolean, range: RegionStatsRange): Us
   const [stats, setStats] = useState<RegionStatsData | null>(null);
   const [metadata, setMetadata] = useState<RegionMetadataDocument | null>(null);
   const [loading, setLoading] = useState(false);
+  const loadingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [lastFetchedAt, setLastFetchedAt] = useState<number | undefined>(undefined);
 
   const load = useCallback(async (force = false) => {
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     try {
       setLoading(true);
       setError(null);
@@ -107,15 +110,15 @@ export const useRegionStatsData = (isOpen: boolean, range: RegionStatsRange): Us
       console.error('지역 통계 조회 실패', err);
       setError(err?.message ?? '통계 데이터를 불러오지 못했습니다');
     } finally {
+      loadingRef.current = false;
       setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (isOpen && !stats && !loading) {
-      load(false);
-    }
-  }, [isOpen, stats, load, loading]);
+    // A missing document or failed read must not trigger a new read on every render.
+    if (isOpen) void load();
+  }, [isOpen, load]);
 
   const regions = useMemo(() => aggregateRegions(stats, range), [stats, range]);
   const totals = useMemo(() => {

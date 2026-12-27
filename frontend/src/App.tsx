@@ -14,7 +14,7 @@ import { ToastContainer, toast } from 'react-toastify';
 import { onAuthChange, logout as firebaseLogout } from './services/firebase';
 import { EMPTY_ADMIN_ROLES, getAdminRoles, hasAnyAdminRole } from './utils/adminUtils';
 import type { AdminRoles } from './utils/adminUtils';
-import { getBannerAnnouncements, getPopupAnnouncements } from './services/announcementService';
+import { getPortalAnnouncements } from './services/announcementService';
 import type { User } from 'firebase/auth';
 import type { Announcement } from './types/announcement';
 import 'react-toastify/dist/ReactToastify.css';
@@ -22,7 +22,6 @@ import { onForegroundMessage } from './services/firebaseMessaging';
 import { detachFcmToken, getLocalTokenState } from './services/userTokenService';
 import { usePushNotifications, PUSH_PROMPT_STORAGE_KEY } from './hooks/usePushNotifications';
 import { useApiData } from './hooks/useApiData';
-import { getRegionStatsUpdateInfo } from './services/regionStatsService';
 import { logCustomEvent, logLoginEvent, logLogoutEvent } from './services/analyticsService';
 import { logger } from './utils/logger';
 import { clearLegacyPrivateCache, cacheAnnouncements } from './utils/offlineCache';
@@ -107,7 +106,6 @@ function PortalApp() {
   const swUpdateToastRef = useRef<React.ReactText | null>(null);
   const swRefreshingRef = useRef(false);
   const shareTargetHandledRef = useRef(false);
-  const [statsUpdatedAt, setStatsUpdatedAt] = useState<number | undefined>(undefined);
   const [showGridView, setShowGridView] = useState(false);
   const [communityPersonId, setCommunityPersonId] = useState<string | null>(null);
   const [communityWriting, setCommunityWriting] = useState(() =>
@@ -167,22 +165,6 @@ function PortalApp() {
     setCommunityItemId(view === 'community' ? itemId || null : null);
     setActiveView(view);
   }, []);
-
-  const statsUpdatedLabel = useMemo(() => {
-    if (!statsUpdatedAt) {
-      return undefined;
-    }
-    try {
-      return new Intl.DateTimeFormat('ko-KR', {
-        dateStyle: 'short',
-        timeStyle: 'short',
-        hour12: false
-      }).format(new Date(statsUpdatedAt));
-    } catch (error) {
-      logger.warn('통계 업데이트 시각 포맷 실패', error);
-      return undefined;
-    }
-  }, [statsUpdatedAt]);
 
   useEffect(() => {
     alertsEnabledRef.current = alertsEnabled;
@@ -798,34 +780,6 @@ function PortalApp() {
     };
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
-
-    const loadStatsInfo = async () => {
-      try {
-        const info = await getRegionStatsUpdateInfo();
-        if (!mounted) return;
-        setStatsUpdatedAt(info.updatedAt);
-      } catch (error) {
-        logger.warn('통계 최신 정보 조회 실패', error);
-      }
-    };
-
-    loadStatsInfo().catch((err) => {
-      logger.error('통계 정보 초기 로드 실패', err);
-    });
-    const interval = window.setInterval(() => {
-      loadStatsInfo().catch((err) => {
-        logger.error('통계 정보 주기적 로드 실패', err);
-      });
-    }, 60 * 60 * 1000);
-
-    return () => {
-      mounted = false;
-      window.clearInterval(interval);
-    };
-  }, []);
-
   // Firebase 인증 상태 감지
   useEffect(() => {
     let revision = 0;
@@ -966,10 +920,7 @@ function PortalApp() {
   // Firestore에서 공지사항 불러오기
   useEffect(() => {
     const loadAnnouncements = async () => {
-      const [banners, popups] = await Promise.all([
-        getBannerAnnouncements(),
-        getPopupAnnouncements()
-      ]);
+      const {banners, popups} = await getPortalAnnouncements();
       setBannerAnnouncements(banners);
       setPopupAnnouncements(popups);
       setShowPopup(hasUndismissedPopupForToday(popups));
@@ -1165,7 +1116,6 @@ function PortalApp() {
           snapshotCapped={missingPersonSnapshotCapped}
           announcements={[...bannerAnnouncements, ...popupAnnouncements]}
           currentUser={currentUser}
-          statsUpdatedLabel={statsUpdatedLabel}
           pushStatus={pushStatus}
           newsItems={dashboardNews.items}
           newsLoading={dashboardNews.loading}

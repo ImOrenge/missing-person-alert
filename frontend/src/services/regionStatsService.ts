@@ -229,13 +229,3 @@ export const getRegionMetadata = async (options: { force?: boolean } = {}): Prom
   };
   return data;
 };
-
-export const getRegionStatsUpdateInfo = async (): Promise<{
-  updatedAt?: number;
-  hasFreshData: boolean;
-}> => {
-  const stats = await getRegionStats();
-  const updatedAt = stats?.updatedAt ?? stats?.generatedAt;
-  const hasFreshData = !!updatedAt && Date.now() - updatedAt < 24 * 60 * 60 * 1000;
-  return { updatedAt, hasFreshData };
-};

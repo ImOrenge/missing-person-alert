@@ -2,7 +2,7 @@ import {photoPath, publicCase} from "./publicEligibility";
 const SAFE182_SOURCE_ID = "safe182_missing_persons";
 const SAFE182_OFFICIAL_URL = "https://www.safe182.go.kr/";
 
-const publicScalarFields = [
+export const publicScalarFields = [
   "name", "age", "currentAge", "ageAtMissing", "gender", "photo", "description",
   "missingDate", "type", "status", "source", "seoVisible", "height", "weight",
   "clothes", "bodyType", "faceShape", "hairShape", "hairColor", "apiTargetCode",

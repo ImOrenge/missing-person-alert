@@ -77,7 +77,8 @@ it('sorts and paginates with URL history, focus restoration and date labels', as
   }));
   await open('/search?q=서울');
   expect(host.textContent).toContain('2026-11-09 실종');
-  expect(host.querySelector('img').getAttribute('src')).toBe('/api/public/case-photo/42?size=thumb');
+  const api = (process.env.REACT_APP_API_URL || '').replace(/\/+$/, '');
+  expect(host.querySelector('img').getAttribute('src')).toBe(api + '/api/public/case-photo/42?size=thumb');
   await act(async () => host.querySelector('img').dispatchEvent(new Event('error')));
   expect(host.textContent).toContain('사진을 불러올 수 없습니다');
   expect(host.querySelector('a[href="/missing/42"]')).toBeTruthy();

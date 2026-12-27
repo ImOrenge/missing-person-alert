@@ -1,6 +1,5 @@
-import React from 'react';
+import React, {act} from 'react';
 import {createRoot} from 'react-dom/client';
-import {act} from 'react-dom/test-utils';
 import {useApiData} from './useApiData';
 import {useEmergencyStore} from '../stores/emergencyStore';
 import {fetchMissingPersonsSnapshot} from '../services/apiService';
@@ -35,4 +34,53 @@ test('offline, failed refresh and restored tabs cannot resurrect an old snapshot
   await act(async () => {window.dispatchEvent(Object.assign(new Event('pageshow'),{persisted:true}));});
   expect(persons()).toEqual([]);
   act(() => root.unmount());
+});
+
+test('hidden tabs skip snapshot reads and refresh once when visible and stale', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  jest.useFakeTimers();
+  const root = createRoot(document.createElement('div'));
+  const hidden = jest.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  const show = async visible => {
+    hidden.mockReturnValue(!visible);
+    await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+  };
+  const advance = async minutes => act(async () => { jest.advanceTimersByTime(minutes * 60_000); });
+  fetchMissingPersonsSnapshot.mockReset().mockResolvedValue({persons: [{id:'case'}], totalCount:1, capped:false});
+  function Consumer() { useApiData(); return null; }
+  try {
+    await act(async () => root.render(<Consumer/>));
+    await advance(10);
+    expect(fetchMissingPersonsSnapshot).not.toHaveBeenCalled();
+    await show(true);
+    expect(fetchMissingPersonsSnapshot).toHaveBeenCalledTimes(1);
+    await advance(9);
+    await show(false);
+    await show(true);
+    expect(fetchMissingPersonsSnapshot).toHaveBeenCalledTimes(2);
+    await advance(1);
+    expect(fetchMissingPersonsSnapshot).toHaveBeenCalledTimes(2);
+    await advance(9);
+    expect(fetchMissingPersonsSnapshot).toHaveBeenCalledTimes(3);
+    await show(false);
+    await advance(20);
+    expect(fetchMissingPersonsSnapshot).toHaveBeenCalledTimes(3);
+    await show(true);
+    await show(false);
+    await show(true);
+    expect(fetchMissingPersonsSnapshot).toHaveBeenCalledTimes(4);
+    await show(false);
+    await act(async () => {
+      window.dispatchEvent(Object.assign(new Event('pageshow'), {persisted:true}));
+      window.dispatchEvent(new Event('online'));
+    });
+    expect(useEmergencyStore.getState().missingPersons).toEqual([]);
+    expect(fetchMissingPersonsSnapshot).toHaveBeenCalledTimes(4);
+    await show(true);
+    expect(fetchMissingPersonsSnapshot).toHaveBeenCalledTimes(5);
+  } finally {
+    act(() => root.unmount());
+    hidden.mockRestore();
+    jest.useRealTimers();
+  }
 });

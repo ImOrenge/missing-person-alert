@@ -11,6 +11,7 @@ const project = 'missing-person-alram';
 const origin = 'https://missingalert.kr';
 const deliveryWorkers = ['targetNotificationEventTask', 'deliverNotificationTask'];
 const functions = [
+  'officialPhotoSource', 'missingPersonSummaryUpdater',
   'api', 'syncSearchConsole', 'scheduleSearchConsole', 'renderSharePage', 'pollMissingPersonsAPI', 'monitorOfficialSync',
   'enforceClosedCasePolicy', 'syncAlgoliaOfficialCase', 'syncAlgoliaPublicReport', 'prunePrivateMetrics',
 ];
@@ -77,7 +78,30 @@ export async function smoke({request = fetch, expectedEntry, monitor = false, wa
   ensure(/noindex/i.test(missing.headers.get('x-robots-tag')), 'Unknown case is indexable');
   const health = await (await get('/api/public/sync-health' + (monitor ? '?monitor=1' : ''))).json();
   ensure(['healthy','delayed','partial','failed','unknown'].includes(health.status), 'Invalid sync health response');
-  if (monitor) ensure(health.operational === true, 'Sync, volume or watchdog requires attention. Check the operations panel.');
+  if (monitor) {
+    ensure(health.operational === true, 'Sync, volume or watchdog requires attention. Check the operations panel.');
+    // Source sync can stay healthy while every image download on the API times out.
+    // Allow individual originals to be absent. Keep case IDs out of CI output.
+    const html = await (await get('/missing')).text();
+    const paths = [...new Set(html.match(/\/api\/public\/case-photo\/[\w-]+/g))].slice(0, 3);
+    let available = false;
+    for (const path of paths) {
+      try {
+        const photo = await request(origin + path + '?size=160', {
+          redirect:'manual', headers:{Accept:'image/jpeg'}, signal:AbortSignal.timeout(18000),
+        });
+        if (photo.status === 200 && photo.headers.get('content-type') === 'image/jpeg' &&
+            /no-store/i.test(photo.headers.get('cache-control') || '')) {
+          const bytes = new Uint8Array(await photo.arrayBuffer());
+          if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes.at(-2) === 0xff && bytes.at(-1) === 0xd9) {
+            available = true;
+            break;
+          }
+        } else await photo.body?.cancel();
+      } catch { /* Never include the requested URL in the error. */ }
+    }
+    ensure(available, 'Public photo check failed. Check API download and relay logs.');
+  }
   if (health.status !== 'healthy') warn('Official sync status is ' + health.status + '. Check the operations panel.');
   return health.status;
 }
